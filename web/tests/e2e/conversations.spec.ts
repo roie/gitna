@@ -1241,32 +1241,43 @@ async function nativeThread(page: Page, body: string) {
   return page.getByRole('article').filter({ hasText: body })
 }
 
+function agentRow(thread: Locator, name: string) {
+  return thread
+    .locator('.group\\/message')
+    .filter({ has: thread.page().getByText(name, { exact: true }) })
+}
+
 test('native mentions run only the named agents, sequentially, and preserve CLI participation', async ({
   page,
   app,
 }) => {
   await page.goto(app.url)
   await openFile(page, 'two-hunk.txt')
-  await addNative(page, 'Agent A', 'reply')
+  await addNative(page, 'Agent A', 'permission')
   await addNative(page, 'Agent B', 'second')
   await nativeThread(page, 'No recipient')
   expect((await stored(page, app))[0].runs ?? []).toEqual([])
   const first = await nativeThread(page, '@Agent A Explain this')
-  await expect(first.getByText('Reply from reply', { exact: true })).toBeVisible()
+  await agentRow(first, 'Agent A').getByRole('button', { name: 'Allow once' }).click()
+  await expect(first.getByText('Permission: yes', { exact: true })).toBeVisible()
   expect((await stored(page, app))[1].runs).toHaveLength(1)
   await expect(first.getByRole('textbox', { name: 'Reply…' })).toHaveValue('')
   await expect(first.getByRole('button', { name: 'Remove Agent A' })).toBeVisible()
   await first.getByRole('textbox', { name: 'Reply…' }).fill('@Agent A Follow up')
   await first.getByRole('textbox', { name: 'Reply…' }).press('Control+Enter')
-  await expect(first.getByText('Reply from reply', { exact: true })).toHaveCount(2)
+  await first.getByRole('button', { name: 'Allow once' }).click()
+  await expect(first.getByText('Permission: yes', { exact: true })).toHaveCount(2)
   const all = await nativeThread(page, '@all Both of you')
-  await expect(all.getByRole('status').filter({ hasText: 'Agent B: Waiting' })).toBeVisible()
-  await expect(all.getByText('Reply from second', { exact: true })).toBeVisible()
+  await expect(agentRow(all, 'Agent B').getByRole('status')).toHaveText('Waiting')
+  await agentRow(all, 'Agent A').getByRole('button', { name: 'Allow once' }).click()
+  await expect(
+    agentRow(all, 'Agent B').getByText('Reply from second', { exact: true }),
+  ).toBeVisible()
   expect(
     readFileSync(join(app.repo, '.git', 'native-runs'), 'utf8')
       .trim()
       .split('\n'),
-  ).toEqual(['reply', 'reply', 'reply', 'second'])
+  ).toEqual(['permission', 'permission', 'permission', 'second'])
   await addNative(page, 'Late agent', 'late')
   expect((await stored(page, app)).flatMap((conversation) => conversation.runs ?? [])).toHaveLength(
     4,
@@ -1343,9 +1354,7 @@ test('turning conversations off interrupts queued runs without stopping the acti
   await addNative(page, 'Active agent', 'hang')
   await addNative(page, 'Queued agent', 'reply')
   const thread = await nativeThread(page, '@all Pause the queue')
-  await expect(
-    thread.getByRole('status').filter({ hasText: 'Queued agent: Waiting' }),
-  ).toBeVisible()
+  await expect(agentRow(thread, 'Queued agent').getByRole('status')).toHaveText('Waiting')
   await page.getByRole('button', { name: 'Display settings' }).click()
   await page.getByRole('switch', { name: 'Conversations' }).click()
   await page.keyboard.press('Escape')
@@ -1451,6 +1460,7 @@ test('a running agent shows its own reply bubble with the text so far', async ({
   await expect(status.locator('code')).toHaveText('git status --short')
   await thread.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(thread.locator('strong', { hasText: /^it$/ })).toHaveCount(0)
-  await expect(thread.getByRole('status')).toContainText('Streamer: Cancelled')
-  await expect(thread.getByRole('button', { name: 'Retry', exact: true })).toBeVisible()
+  const streamer = agentRow(thread, 'Streamer')
+  await expect(streamer.getByRole('status')).toContainText('Cancelled')
+  await expect(streamer.getByRole('button', { name: 'Retry', exact: true })).toBeVisible()
 })

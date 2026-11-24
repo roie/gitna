@@ -69,71 +69,89 @@ export function Thread({
   return (
     <ConversationCard
       messages={[
-        ...conversation.messages.map((message) => ({
-          id: message.id,
-          author: model.displayName(message.author),
-          agent: message.author.kind === 'agent',
-          text: message.body,
-          message:
-            message.author.kind === 'agent' ? (
-              <MessageMarkdown body={message.body} />
-            ) : (
-              message.body
-            ),
-          after: (
-            <div className="flex flex-col gap-2 text-xs">
-              {message.author.kind === 'human' &&
-                (message.to ?? []).some(
-                  (id) => !resolveMentions(message.body, model.agents).includes(id),
-                ) && (
-                  <p className="m-0 text-muted-foreground">
-                    To:{' '}
-                    {(message.to ?? [])
-                      .map((id) =>
-                        id === 'all'
-                          ? 'all'
-                          : (model.agents.find((agent) => agent.id === id)?.name ?? id),
-                      )
-                      .join(', ')}
-                  </p>
-                )}
-              {model.waiting(conversation, message).map((agent) => (
-                <p key={agent.id} role="status" className="m-0 text-muted-foreground">
-                  {agent.name}: Waiting
-                </p>
-              ))}
-              {latestRuns(conversation.runs ?? [], message.id)
-                .filter((run) => run.state !== 'completed' && run.state !== 'running')
-                .map((run) => (
-                  <div key={run.id} className="flex flex-col gap-1">
-                    <p role="status" className="m-0 text-muted-foreground">
-                      {agentName(run)}: {run.state[0]!.toUpperCase() + run.state.slice(1)}
-                      {run.detail == null || run.detail === '' ? '' : `: ${run.detail}`}
+        ...conversation.messages.flatMap((message) => [
+          {
+            id: message.id,
+            author: model.displayName(message.author),
+            agent: message.author.kind === 'agent',
+            text: message.body,
+            message:
+              message.author.kind === 'agent' ? (
+                <MessageMarkdown body={message.body} />
+              ) : (
+                message.body
+              ),
+            after: (
+              <div className="flex flex-col gap-2 text-xs">
+                {message.author.kind === 'human' &&
+                  (message.to ?? []).some(
+                    (id) => !resolveMentions(message.body, model.agents).includes(id),
+                  ) && (
+                    <p className="m-0 text-muted-foreground">
+                      To:{' '}
+                      {(message.to ?? [])
+                        .map((id) =>
+                          id === 'all'
+                            ? 'all'
+                            : (model.agents.find((agent) => agent.id === id)?.name ?? id),
+                        )
+                        .join(', ')}
                     </p>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => void model.retry(conversation, message, run.participantId)}
-                      >
-                        Retry
-                      </Button>
-                    </div>
+                  )}
+              </div>
+            ),
+          },
+          ...model.waiting(conversation, message).map((agent) => ({
+            id: `agent-${message.id}-${agent.id}`,
+            author: agent.name,
+            agent: true,
+            pending: true,
+            text: '',
+            message: null,
+            after: (
+              <p role="status" className="m-0 text-xs text-muted-foreground">
+                Waiting
+              </p>
+            ),
+          })),
+          ...latestRuns(conversation.runs ?? [], message.id)
+            .filter((run) => run.state !== 'completed' && run.state !== 'running')
+            .map((run) => ({
+              id: `agent-${message.id}-${run.participantId}`,
+              author: agentName(run),
+              agent: true,
+              pending: true,
+              text: '',
+              message: null,
+              after: (
+                <div className="flex flex-col gap-1 text-xs">
+                  <p role="status" className="m-0 text-muted-foreground">
+                    {run.state[0]!.toUpperCase() + run.state.slice(1)}
+                    {run.detail == null || run.detail === '' ? '' : `: ${run.detail}`}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void model.retry(conversation, message, run.participantId)}
+                    >
+                      Retry
+                    </Button>
                   </div>
-                ))}
-            </div>
-          ),
-        })),
+                </div>
+              ),
+            })),
+        ]),
         ...(conversation.runs ?? [])
           .filter((run) => run.state === 'running')
           .map((run) => {
             const live = model.live.get(run.id)
             return {
-              id: `run-${run.id}`,
+              id: `agent-${run.messageId}-${run.participantId}`,
               author: agentName(run),
               agent: true,
-              live: true,
+              pending: true,
               text: live?.text ?? '',
               message:
                 live?.text == null || live.text === '' ? null : (

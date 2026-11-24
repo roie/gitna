@@ -21,8 +21,7 @@ export interface ConversationCardMessage {
   // text is the message as written, for copying.
   text: string
   after?: ReactNode
-  // live marks an agent reply that is still being written; it has no actions.
-  live?: boolean
+  pending?: boolean
 }
 
 interface ConversationCardProps {
@@ -45,6 +44,7 @@ export const ConversationCard = memo(function ConversationCard({
   onDeleteMessage,
   onResolve,
 }: ConversationCardProps) {
+  const canDeleteMessage = messages.filter((message) => !message.pending).length > 1
   return (
     <div
       role="article"
@@ -100,7 +100,7 @@ export const ConversationCard = memo(function ConversationCard({
           <div className="flex min-w-0 flex-col">
             <div className="mt-1 flex items-center gap-1">
               <strong className="block text-[14px] font-semibold">{message.author}</strong>
-              {!message.live && (
+              {!message.pending && (
                 <span className="contents" onClick={isolate} onKeyDown={isolate}>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -120,7 +120,7 @@ export const ConversationCard = memo(function ConversationCard({
                       >
                         Copy
                       </DropdownMenuItem>
-                      {messages.length > 1 && (
+                      {canDeleteMessage && (
                         <DropdownMenuItem
                           variant="danger"
                           onSelect={() => onDeleteMessage(message.id)}
