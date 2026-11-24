@@ -73,6 +73,7 @@ export function Thread({
           {
             id: message.id,
             author: model.displayName(message.author),
+            createdAt: message.createdAt,
             agent: message.author.kind === 'agent',
             text: message.body,
             message:

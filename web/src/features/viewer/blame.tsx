@@ -11,7 +11,8 @@ import {
   TooltipTrigger,
 } from '../../components/ui/tooltip'
 import { CommitTooltip } from '../../components/commit-tooltip'
-import { formatLineHistoryAge, lineHistoryFromBlame } from './line-history'
+import { formatRelativeTime } from '../../lib/relative-time'
+import { lineHistoryFromBlame } from './line-history'
 import { useRepository } from '../../repository/repository-provider'
 
 const blameCache = new WeakMap<ApiClient, Map<string, FileBlame>>()
@@ -207,7 +208,7 @@ export function Blame({
   }, [key, line, dirty])
 
   const committed = history != null && !history.uncommitted && history.oid != null
-  const age = history?.authoredAt == null ? null : formatLineHistoryAge(history.authoredAt)
+  const age = history?.authoredAt == null ? null : formatRelativeTime(history.authoredAt)
   const label = committed ? [history.author, age, history.summary].filter(Boolean).join(' · ') : ''
   const graphCommit = repository.graphCommits.find((commit) => commit.oid === history?.oid)
 

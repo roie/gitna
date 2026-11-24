@@ -12,10 +12,12 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { annotationCardBase, annotationCornerButton } from './annotation'
 import { cn } from '@/lib/cn'
+import { formatRelativeTime } from '@/lib/relative-time'
 
 export interface ConversationCardMessage {
   id: string
   author: string
+  createdAt?: string
   agent: boolean
   message: ReactNode
   // text is the message as written, for copying.
@@ -35,6 +37,16 @@ interface ConversationCardProps {
 
 // Keep clicks and typing inside a comment from reaching an editable code view.
 const isolate = (event: { stopPropagation(): void }) => event.stopPropagation()
+
+function MessageTime({ dateTime }: { dateTime: string }) {
+  const age = formatRelativeTime(dateTime)
+  if (age == null) return null
+  return (
+    <time dateTime={dateTime} title={dateTime} className="text-xs text-muted-foreground">
+      {age}
+    </time>
+  )
+}
 
 export const ConversationCard = memo(function ConversationCard({
   messages,
@@ -100,6 +112,7 @@ export const ConversationCard = memo(function ConversationCard({
           <div className="flex min-w-0 flex-col">
             <div className="mt-1 flex items-center gap-1">
               <strong className="block text-[14px] font-semibold">{message.author}</strong>
+              {message.createdAt != null && <MessageTime dateTime={message.createdAt} />}
               {!message.pending && (
                 <span className="contents" onClick={isolate} onKeyDown={isolate}>
                   <DropdownMenu>

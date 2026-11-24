@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { formatLineHistoryAge, lineHistoryFromBlame } from './line-history'
+import { formatRelativeTime } from '../../lib/relative-time'
+import { lineHistoryFromBlame } from './line-history'
 import { createApi } from '../../lib/api'
 
 const response = {
@@ -96,10 +97,10 @@ describe('current line history', () => {
 
   it('formats recent history without hiding the exact server timestamp', () => {
     const now = Date.parse('2026-08-29T12:30:00Z')
-    expect(formatLineHistoryAge('2026-08-29T12:00:00Z', now)).toMatch(/30 minutes? ago/)
-    expect(formatLineHistoryAge('2026-05-29T12:30:00Z', now)).toBe('3 months ago')
-    expect(formatLineHistoryAge('2024-08-29T12:30:00Z', now)).toBe('2 years ago')
-    expect(formatLineHistoryAge('2026-11-29T12:30:00Z', now)).toBe('in 3 months')
-    expect(formatLineHistoryAge('not-a-date', now)).toBeNull()
+    expect(formatRelativeTime('2026-08-29T12:00:00Z', now)).toMatch(/30 minutes? ago/)
+    expect(formatRelativeTime('2026-05-29T12:30:00Z', now)).toBe('3 months ago')
+    expect(formatRelativeTime('2024-08-29T12:30:00Z', now)).toBe('2 years ago')
+    expect(formatRelativeTime('2026-11-29T12:30:00Z', now)).toBe('in 3 months')
+    expect(formatRelativeTime('not-a-date', now)).toBeNull()
   })
 })
