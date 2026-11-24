@@ -285,6 +285,7 @@ export class GitnaRepository {
   graphCountLoading = false
   expanded: Record<string, boolean> = {}
   commitFiles: Record<string, CommitFile[]> = {}
+  private commitSubjects: Record<string, string> = {}
   commitStats: Record<string, CommitStats> = {}
   filesLoading: Record<string, boolean> = {}
   filesError: Record<string, string> = {}
@@ -1180,6 +1181,7 @@ export class GitnaRepository {
     this.repositoryFileTotalGeneration = 0
     this.expanded = {}
     this.commitFiles = {}
+    this.commitSubjects = {}
     this.commitStats = {}
     this.activeReview = null
     this.tabHistory = []
@@ -1696,6 +1698,9 @@ export class GitnaRepository {
       this.commitFiles = Object.fromEntries(
         Object.entries(this.commitFiles).filter(([oid]) => present.has(oid)),
       )
+      this.commitSubjects = Object.fromEntries(
+        Object.entries(this.commitSubjects).filter(([oid]) => present.has(oid)),
+      )
       this.commitStats = Object.fromEntries(
         Object.entries(this.commitStats).filter(([oid]) => present.has(oid)),
       )
@@ -1866,9 +1871,10 @@ export class GitnaRepository {
     this.filesError = remainingErrors
     this.emit()
     try {
-      const { files, stats } = await this.api.commitFiles(oid)
+      const { files, stats, subject } = await this.api.commitFiles(oid)
       if (epoch !== this.gitDetailEpoch) return
       this.commitFiles = { ...this.commitFiles, [oid]: files }
+      if (subject != null) this.commitSubjects = { ...this.commitSubjects, [oid]: subject }
       if (stats != null) this.commitStats = { ...this.commitStats, [oid]: stats }
     } catch (error) {
       if (epoch === this.gitDetailEpoch) {
@@ -2098,19 +2104,12 @@ export class GitnaRepository {
     file?: CommitFile,
   ): Promise<void> {
     const epoch = this.repositoryEpoch
-    const knownSubject = subject ?? this.graphCommits.find((commit) => commit.oid === oid)?.subject
-    const [, search] = await Promise.all([
-      this.loadCommitDetails(oid),
-      knownSubject == null
-        ? this.api.searchCommits?.(oid, true, 0, new AbortController().signal).catch(() => null)
-        : undefined,
-    ])
+    await this.loadCommitDetails(oid)
     if (epoch !== this.repositoryEpoch) return
     const files = this.commitFiles[oid]
     if (files == null) throw new Error(this.filesError[oid] ?? 'Commit details unavailable')
     if (reveal) this.expanded = { ...this.expanded, [oid]: true }
-    const commitSubject =
-      knownSubject ?? search?.commits.find((commit) => commit.oid === oid)?.subject ?? ''
+    const commitSubject = subject ?? this.commitSubjects[oid] ?? ''
     this.selectCommitFile(
       oid,
       commitSubject,

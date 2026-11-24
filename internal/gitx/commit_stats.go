@@ -10,28 +10,32 @@ import (
 	"github.com/roie/gitna/internal/protocol"
 )
 
-// CommitDetails returns the changed paths and first-parent line statistics used
-// by the Graph's lazy commit disclosure and hover card.
+// CommitDetails returns the subject, changed paths, and first-parent line statistics.
 func (r Repository) CommitDetails(ctx context.Context, runner Runner, oid string) (protocol.CommitFiles, error) {
-	files, err := r.ChangedFiles(ctx, runner, oid)
+	if err := r.validateCommitRevision(ctx, runner, oid); err != nil {
+		return protocol.CommitFiles{}, err
+	}
+	res, err := runner.Run(ctx, r.Root, "show", "--no-patch", "--format=%P%n%s", oid, "--")
 	if err != nil {
 		return protocol.CommitFiles{}, err
 	}
-	stats, err := r.commitStats(ctx, runner, oid)
+	if res.ExitCode != 0 {
+		return protocol.CommitFiles{}, fmt.Errorf("gitx: commit details failed for %s: %s", oid, strings.TrimSpace(string(res.Stderr)))
+	}
+	parentLine, subject, _ := strings.Cut(string(res.Stdout), "\n")
+	parents := strings.Fields(parentLine)
+	files, err := r.changedFiles(ctx, runner, oid, parents)
 	if err != nil {
 		return protocol.CommitFiles{}, err
 	}
-	return protocol.CommitFiles{Files: files, Stats: stats}, nil
+	stats, err := r.commitStats(ctx, runner, oid, parents)
+	if err != nil {
+		return protocol.CommitFiles{}, err
+	}
+	return protocol.CommitFiles{Subject: strings.TrimSuffix(subject, "\n"), Files: files, Stats: stats}, nil
 }
 
-func (r Repository) commitStats(ctx context.Context, runner Runner, oid string) (protocol.CommitStats, error) {
-	if err := r.validateCommitRevision(ctx, runner, oid); err != nil {
-		return protocol.CommitStats{}, err
-	}
-	parents, err := r.commitParents(ctx, runner, oid)
-	if err != nil {
-		return protocol.CommitStats{}, err
-	}
+func (r Repository) commitStats(ctx context.Context, runner Runner, oid string, parents []string) (protocol.CommitStats, error) {
 	args := []string{"diff", "--numstat", "-z", "--find-renames"}
 	if len(parents) == 0 {
 		args = []string{"diff-tree", "--root", "--no-commit-id", "--numstat", "-r", "-z", "--find-renames", oid, "--"}

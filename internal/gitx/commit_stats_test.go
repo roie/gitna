@@ -1,7 +1,6 @@
 package gitx
 
 import (
-	"context"
 	"reflect"
 	"strings"
 	"testing"
@@ -21,14 +20,17 @@ func TestParseNumstatCountsTextBinaryAndRenameRecords(t *testing.T) {
 	}
 }
 
-func TestCommitDetailsUsesFirstParentForMergeStats(t *testing.T) {
+func TestCommitDetailsIncludesSubjectAndFirstParentStats(t *testing.T) {
 	root := buildHistoryFixture(t)
 	repo, runner := historyDiscover(t, root)
 	oid := strings.TrimSpace(runGit(t, root, "rev-parse", "HEAD"))
 
-	details, err := repo.CommitDetails(context.Background(), runner, oid)
+	details, err := repo.CommitDetails(t.Context(), runner, oid)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if details.Subject != "merge feature" {
+		t.Fatalf("subject = %q, want merge feature", details.Subject)
 	}
 	if details.Stats.Files != 1 || details.Stats.Additions != 1 || details.Stats.Deletions != 0 {
 		t.Fatalf("stats = %#v", details.Stats)

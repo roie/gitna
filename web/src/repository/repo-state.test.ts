@@ -1520,6 +1520,20 @@ describe('createRepoState', () => {
     expect(state.graphHasMore).toBe(false)
   })
 
+  it('opens a commit outside the graph with its cached details subject', async () => {
+    const commitFiles = vi.fn(async () => ({
+      files: [commitFile('older.txt')],
+      subject: 'Add older file',
+    }))
+    const state = createRepoState({ api: { ...graphApi([]), commitFiles } })
+
+    await state.loadCommitDetails('older')
+    await state.openCommit('older')
+
+    expect(state.commitDiff?.subject).toBe('Add older file')
+    expect(commitFiles).toHaveBeenCalledTimes(1)
+  })
+
   it('expands only loaded commits without eagerly fetching files and collapses all', async () => {
     const commitFiles = vi.fn(async () => ({ files: [commitFile('two.txt')] }))
     const state = createRepoState({

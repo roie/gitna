@@ -51,6 +51,7 @@ export interface CommitStats {
 }
 
 export interface CommitFiles {
+  subject?: string
   files: CommitFile[]
   stats?: CommitStats
 }

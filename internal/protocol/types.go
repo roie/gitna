@@ -367,10 +367,11 @@ type CommitStats struct {
 	BinaryFiles int `json:"binaryFiles"`
 }
 
-// CommitFiles is the changed-file list and lazy diff statistics for one commit.
+// CommitFiles holds the subject, changed files, and diff statistics for one commit.
 type CommitFiles struct {
-	Files []CommitFile `json:"files"`
-	Stats CommitStats  `json:"stats"`
+	Subject string       `json:"subject"`
+	Files   []CommitFile `json:"files"`
+	Stats   CommitStats  `json:"stats"`
 }
 
 // Branch describes one local or remote branch with its upstream relationship.

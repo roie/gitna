@@ -169,6 +169,10 @@ func (r Repository) ChangedFiles(ctx context.Context, runner Runner, oid string)
 	if err != nil {
 		return nil, err
 	}
+	return r.changedFiles(ctx, runner, oid, parents)
+}
+
+func (r Repository) changedFiles(ctx context.Context, runner Runner, oid string, parents []string) ([]protocol.CommitFile, error) {
 	args := []string{"diff-tree", "--no-commit-id", "--name-status", "-r", "-z", "--find-renames"}
 	if len(parents) == 0 {
 		args = append(args, "--root", oid)
