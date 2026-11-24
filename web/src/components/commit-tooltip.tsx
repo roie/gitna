@@ -1,25 +1,8 @@
 import { useState } from 'react'
 import { useLoadingIndicator } from './ui/loading'
+import { formatExactTime } from '../lib/time'
+import { Time } from './time'
 import type { CommitStats, GraphCommit } from '../lib/types'
-
-function relativeCommitTime(value: string): string {
-  const elapsedSeconds = Math.round((new Date(value).getTime() - Date.now()) / 1000)
-  const units: Array<[Intl.RelativeTimeFormatUnit, number]> = [
-    ['year', 31_536_000],
-    ['month', 2_592_000],
-    ['week', 604_800],
-    ['day', 86_400],
-    ['hour', 3_600],
-    ['minute', 60],
-  ]
-  const formatter = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
-  for (const [unit, seconds] of units) {
-    if (Math.abs(elapsedSeconds) >= seconds) {
-      return formatter.format(Math.round(elapsedSeconds / seconds), unit)
-    }
-  }
-  return formatter.format(elapsedSeconds, 'second')
-}
 
 export function CommitTooltip({
   commit,
@@ -33,7 +16,6 @@ export function CommitTooltip({
   const [commitOidCopied, setCommitOidCopied] = useState(false)
   const loadingVisible = useLoadingIndicator(stats == null && error == null, commit.oid)
   const shortOid = commit.oid.slice(0, 8)
-  const authorTime = new Date(commit.authorTime)
   const refs = commit.refs.filter(
     (ref, index, all) => all.findIndex((candidate) => candidate.name === ref.name) === index,
   )
@@ -42,7 +24,7 @@ export function CommitTooltip({
       <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
         <strong className="font-medium">{commit.authorName}</strong>
         <span className="text-muted-foreground">
-          {relativeCommitTime(commit.authorTime)} ({authorTime.toLocaleString()})
+          <Time dateTime={commit.authorTime} /> ({formatExactTime(commit.authorTime)})
         </span>
       </div>
       <p className="mt-2 font-medium">

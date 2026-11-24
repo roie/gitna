@@ -3324,7 +3324,7 @@ test('Gitna Home searches recent folders and protects dirty drafts', async ({ pa
   await expect(recentList).toHaveCSS('max-height', 'none')
   await expect(recentList).not.toHaveClass(/list-scrollbar/)
   const lastOpened = recentFolder.locator('time')
-  await expect(lastOpened).toContainText(/Just now|minute(?:s)? ago/)
+  await expect(lastOpened).toHaveText(/^(?:now|\d+ minutes? ago)$/)
   await expect(lastOpened).toHaveAttribute('title', /^Last opened /)
   await expect(lastOpened).toHaveAttribute('aria-label', /^Last opened /)
   const recentSearch = page.getByRole('searchbox', { name: 'Search recent folders' })

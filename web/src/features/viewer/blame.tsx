@@ -11,7 +11,7 @@ import {
   TooltipTrigger,
 } from '../../components/ui/tooltip'
 import { CommitTooltip } from '../../components/commit-tooltip'
-import { formatRelativeTime } from '../../lib/relative-time'
+import { Time } from '../../components/time'
 import { lineHistoryFromBlame } from './line-history'
 import { useRepository } from '../../repository/repository-provider'
 
@@ -208,8 +208,6 @@ export function Blame({
   }, [key, line, dirty])
 
   const committed = history != null && !history.uncommitted && history.oid != null
-  const age = history?.authoredAt == null ? null : formatRelativeTime(history.authoredAt)
-  const label = committed ? [history.author, age, history.summary].filter(Boolean).join(' · ') : ''
   const graphCommit = repository.graphCommits.find((commit) => commit.oid === history?.oid)
 
   return (
@@ -231,7 +229,7 @@ export function Blame({
                 type="button"
                 className="flex max-w-full cursor-default items-center gap-1 overflow-clip whitespace-nowrap text-start focus-visible:outline focus-visible:outline-ring active:text-muted-foreground"
                 aria-label={
-                  committed ? `Open commit ${history.shortOid}: ${history.summary}` : label
+                  committed ? `Open commit ${history.shortOid}: ${history.summary}` : undefined
                 }
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => {
@@ -242,17 +240,21 @@ export function Blame({
                     })
                 }}
               >
-                {committed ? (
+                {committed && (
                   <>
                     <span className="shrink-0">
-                      {[history.author, age].filter(Boolean).join(' · ')}
+                      {history.author}
+                      {history.authoredAt && (
+                        <>
+                          {' '}
+                          · <Time dateTime={history.authoredAt} />
+                        </>
+                      )}
                     </span>
                     {history.summary && (
                       <span className="min-w-0 truncate">· {history.summary}</span>
                     )}
                   </>
-                ) : (
-                  label
                 )}
               </button>
             </TooltipTrigger>
@@ -276,9 +278,7 @@ export function Blame({
                     stats={repository.commitStats[history.oid!]}
                     error={repository.filesError[history.oid!]}
                   />
-                ) : (
-                  label
-                ))}
+                ) : null)}
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>

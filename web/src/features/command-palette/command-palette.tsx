@@ -14,6 +14,7 @@ import type { ApiClient } from '../../lib/api'
 import type { GraphPage } from '../../lib/types'
 
 import { cn } from '../../lib/cn'
+import { Time } from '../../components/time'
 import { Row } from '../../components/ui/row'
 import { useLoadingIndicator } from '../../components/ui/loading'
 import { splitPaletteFileMatchIndices, paletteTextMatches } from './palette-match'
@@ -133,7 +134,7 @@ interface CommandPaletteProps {
 }
 
 type PaletteResult =
-  | { id: string; kind: 'command'; command: GitnaPaletteCommand }
+  | { id: string; kind: 'command'; command: GitnaPaletteCommand; authorTime?: string }
   | {
       id: string
       kind: 'file'
@@ -242,11 +243,12 @@ export function CommandPalette({
         (commit) => ({
           id: `commit:${commit.oid}`,
           kind: 'command',
+          authorTime: commit.authorTime,
           command: {
             id: `commit:${commit.oid}`,
             icon: <IconCommit />,
             label: commit.subject || '(No commit message)',
-            description: `${commit.oid.slice(0, 8)} · ${commit.authorName} · ${new Date(commit.authorTime).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })}`,
+            description: `${commit.oid.slice(0, 8)} · ${commit.authorName}`,
             detail: allBranches
               ? `Branches: ${commit.branches?.join(', ') || 'No branch'}`
               : undefined,
@@ -657,7 +659,15 @@ export function CommandPalette({
                 result.command.disabledReason != null) ? (
                 <>
                   {result.command.description != null && (
-                    <span className="block truncate">{result.command.description}</span>
+                    <span className="block truncate">
+                      {result.command.description}
+                      {result.authorTime && (
+                        <>
+                          {' '}
+                          · <Time dateTime={result.authorTime} />
+                        </>
+                      )}
+                    </span>
                   )}
                   {result.command.detail != null && (
                     <span title={result.command.detail} className="mbs-0.5 block truncate">

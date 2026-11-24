@@ -21,7 +21,7 @@ import {
 } from '../../components/ui/tooltip'
 import { GitnaLogo } from '../../components/gitna-logo'
 import { useLoadingIndicator } from '../../components/ui/loading'
-import { formatOpenedAt } from './home-time'
+import { Time } from '../../components/time'
 import { Row } from '../../components/ui/row'
 
 interface HomeProps {
@@ -151,7 +151,6 @@ function FolderRow({
   openFolderDisabledReason?: string | null
   backendDisabledReason?: string | null
 }) {
-  const opened = formatOpenedAt(folder.lastOpened)
   const rowDisabled = disabled || action != null
   return (
     <Row
@@ -172,16 +171,11 @@ function FolderRow({
       label={<span className="font-medium text-foreground">{folder.name}</span>}
       detail={<span title={folder.path}>{folder.path}</span>}
       status={
-        opened != null && (
-          <time
-            aria-label={`Last opened ${opened.exact}`}
-            className="hidden shrink-0 text-right text-[11px] text-muted-foreground md:block"
-            dateTime={folder.lastOpened}
-            title={`Last opened ${opened.exact}`}
-          >
-            {opened.relative}
-          </time>
-        )
+        <Time
+          exactPrefix="Last opened"
+          className="hidden shrink-0 text-right text-[11px] text-muted-foreground md:block"
+          dateTime={folder.lastOpened}
+        />
       }
       actions={
         <TooltipProvider delayDuration={500}>

@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { formatRelativeTime } from '../../lib/relative-time'
 import { lineHistoryFromBlame } from './line-history'
 import { createApi } from '../../lib/api'
 
@@ -93,14 +92,5 @@ describe('current line history', () => {
       uncommitted: false,
     })
     expect(at(6)).toMatchObject({ commitPath: 'src/new.ts', author: 'Bo', uncommitted: false })
-  })
-
-  it('formats recent history without hiding the exact server timestamp', () => {
-    const now = Date.parse('2026-08-29T12:30:00Z')
-    expect(formatRelativeTime('2026-08-29T12:00:00Z', now)).toMatch(/30 minutes? ago/)
-    expect(formatRelativeTime('2026-05-29T12:30:00Z', now)).toBe('3 months ago')
-    expect(formatRelativeTime('2024-08-29T12:30:00Z', now)).toBe('2 years ago')
-    expect(formatRelativeTime('2026-11-29T12:30:00Z', now)).toBe('in 3 months')
-    expect(formatRelativeTime('not-a-date', now)).toBeNull()
   })
 })
