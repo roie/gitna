@@ -2091,14 +2091,32 @@ export class GitnaRepository {
     this.emit()
   }
 
-  async openCommit(oid: string, subject: string, reveal = false): Promise<void> {
+  async openCommit(
+    oid: string,
+    subject?: string,
+    reveal = false,
+    file?: CommitFile,
+  ): Promise<void> {
     const epoch = this.repositoryEpoch
-    await this.loadCommitDetails(oid)
+    const knownSubject = subject ?? this.graphCommits.find((commit) => commit.oid === oid)?.subject
+    const [, search] = await Promise.all([
+      this.loadCommitDetails(oid),
+      knownSubject == null
+        ? this.api.searchCommits?.(oid, true, 0, new AbortController().signal).catch(() => null)
+        : undefined,
+    ])
     if (epoch !== this.repositoryEpoch) return
     const files = this.commitFiles[oid]
     if (files == null) throw new Error(this.filesError[oid] ?? 'Commit details unavailable')
     if (reveal) this.expanded = { ...this.expanded, [oid]: true }
-    this.selectCommitFile(oid, subject, files[0] ?? { path: '', kind: 'modified' }, true)
+    const commitSubject =
+      knownSubject ?? search?.commits.find((commit) => commit.oid === oid)?.subject ?? ''
+    this.selectCommitFile(
+      oid,
+      commitSubject,
+      file ?? files[0] ?? { path: '', kind: 'modified' },
+      file == null,
+    )
     this.graphReveal = reveal ? { oid } : null
     this.emit()
   }
@@ -2580,7 +2598,7 @@ export class GitnaRepository {
     }
   }
 
-  async openCompare(from: string, to: string, label: string): Promise<void> {
+  async openCompare(from: string, to: string, label = `${from}..${to}`): Promise<void> {
     const request = ++this.compareRequest
     const epoch = this.repositoryEpoch
     this.compare = { from, to, label }

@@ -503,7 +503,14 @@ test('clean files, commits, ref comparisons and file comparisons anchor to their
   await page.reload()
   const pane = page.getByRole('region', { name: 'Source Control workflow' })
   await pane.locator('[data-section="conversations"]').click()
-  for (const body of ['commit new', 'compare right', 'clean file']) {
+  await pane.getByRole('button', { name: /commit new/ }).click()
+  const mainChange = execFileSync('git', ['rev-parse', '--short=7', 'HEAD^1'], {
+    cwd: app.repo,
+    encoding: 'utf8',
+  }).trim()
+  await expect(page.locator('[data-review-tab="commit"]')).toHaveText(`${mainChange} · main change`)
+  await expect(page.getByRole('article').filter({ hasText: 'commit new' })).toBeVisible()
+  for (const body of ['compare right', 'clean file']) {
     await pane.getByRole('button', { name: new RegExp(body) }).click()
     await expect(page.getByRole('article').filter({ hasText: body })).toBeVisible()
   }

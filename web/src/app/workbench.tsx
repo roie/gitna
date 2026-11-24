@@ -1558,7 +1558,6 @@ export function Workbench({
         await repository.openCompare(
           location.revision.slice(0, 12),
           repository.snapshot?.headOid?.slice(0, 12) ?? 'HEAD',
-          'Conversation',
         )
         const file = repository.compareFiles.find((candidate) => candidate.path === path)
         if (file != null) repository.selectCompareFile(file)
@@ -1583,15 +1582,14 @@ export function Workbench({
           : [anchor.revision, anchor.against]
       const file = { path, kind: 'modified' } as const
       if (anchor.view === 'comparison' && from != null && to != null) {
-        await repository.openCompare(from.slice(0, 12), to.slice(0, 12), 'Conversation')
+        await repository.openCompare(from.slice(0, 12), to.slice(0, 12))
         repository.selectCompareFile(file)
         return
       }
       // A staged-diff anchor on a commit that is no longer HEAD lives on in that commit.
       const commit = anchor.view === 'commit' ? (to ?? anchor.revision) : anchor.revision
       if (commit == null) return
-      await repository.openCommit(commit, 'Conversation')
-      repository.selectCommitFile(commit, 'Conversation', file)
+      await repository.openCommit(commit, undefined, false, file)
     },
     [conversationsModel, repository],
   )

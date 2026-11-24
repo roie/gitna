@@ -89,7 +89,7 @@ export function OperationModal({ kind, onClose, onConfirm, onError }: OperationM
             variant="outline"
             size="sm"
             disabled={from === to || repository.compareLoading}
-            onClick={() => void repository.openCompare(from, to, `${from}..${to}`)}
+            onClick={() => void repository.openCompare(from, to)}
           >
             Compare
           </Button>
@@ -97,7 +97,7 @@ export function OperationModal({ kind, onClose, onConfirm, onError }: OperationM
             operation={`${from}\u0000${to}`}
             loading={repository.compareLoading}
             error={repository.compareError}
-            onRetry={() => void repository.openCompare(from, to, `${from}..${to}`)}
+            onRetry={() => void repository.openCompare(from, to)}
           />
           {repository.compare != null &&
             !repository.compareLoading &&
