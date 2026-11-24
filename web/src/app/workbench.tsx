@@ -22,7 +22,7 @@ import {
 
 import { WorkbenchHeader } from './workbench-header'
 import { Sidebar } from './sidebar'
-import { ReviewStatus } from '../features/viewer/review-status'
+import { CenteredStatus, ReviewStatus } from '../features/viewer/review-status'
 import { useViewSettings } from '../features/viewer/use-view-settings'
 import {
   Viewer,
@@ -51,7 +51,7 @@ import { relocateDraft } from '../features/conversations/draft-location'
 import { Thread } from '../features/conversations/thread'
 import { GlobalToastHost } from './connection-status'
 import { LoadingScreen, folderDisplayName } from './loading-screen'
-import { LoadingIndicator, loadingOverlayClass } from '../components/ui/loading'
+import { LoadingIndicator, useLoadingIndicatorVisibility } from '../components/ui/loading'
 import {
   markDestinationStartup,
   useFolderSwitch,
@@ -925,8 +925,24 @@ export function Workbench({
   const onMarkdownRendered = useCallback((path: string, value: string | null, failed: boolean) => {
     setMarkdownRender({ path, value, failed })
   }, [])
+  const previewValue =
+    previewPath == null
+      ? null
+      : (worktreeDrafts.get(previewPath)?.contents ??
+        worktreeFiles.get(previewPath)?.content ??
+        null)
+  const markdownLoadingVisible = useLoadingIndicatorVisibility(
+    markdownPath != null &&
+      previewMode !== 'editor' &&
+      (markdownRender == null || markdownRender.value !== previewValue),
+    markdownPath,
+    undefined,
+    previewMode === 'editor' ||
+      (markdownRender?.failed === true && markdownRender.value === previewValue),
+  )
   const previewVisible =
-    previewMode !== 'editor' && (markdownPath == null || markdownRender?.path === markdownPath)
+    previewMode !== 'editor' &&
+    (markdownPath == null || markdownRender?.path === markdownPath || markdownLoadingVisible)
   const visibleMode = previewVisible ? previewMode : 'editor'
   const comparisonPending = target?.request?.scope === 'compare' && repository.compareLoading
   const comparisonError = target?.request?.scope === 'compare' ? repository.compareError : null
@@ -1416,12 +1432,6 @@ export function Workbench({
     },
     [repository, saveWorktreeFile],
   )
-  const previewValue =
-    previewPath == null
-      ? null
-      : (worktreeDrafts.get(previewPath)?.contents ??
-        worktreeFiles.get(previewPath)?.content ??
-        null)
   const gitnaEditorActions: GitnaEditorActions | undefined =
     target?.filePath != null && worktreeFiles.has(target.filePath)
       ? {
@@ -1890,20 +1900,6 @@ export function Workbench({
                       { '--markdown-header-height': `${previewHeaderHeight}px` } as CSSProperties
                     }
                   >
-                    <LoadingIndicator
-                      pending={
-                        markdownPath != null &&
-                        previewMode !== 'editor' &&
-                        (markdownRender == null || markdownRender.value !== previewValue)
-                      }
-                      operation={markdownPath}
-                      settled={
-                        previewMode === 'editor' ||
-                        (markdownRender?.failed === true && markdownRender.value === previewValue)
-                      }
-                      label="Rendering Markdown…"
-                      className={loadingOverlayClass}
-                    />
                     {target != null && renderedTargetKeyRef.current !== target.key && (
                       <LoadingIndicator operation={target.key}>
                         <div
@@ -2041,7 +2037,14 @@ export function Workbench({
                               Preview
                             </div>
                           )}
-                          <div className="min-h-0 flex-1">
+                          <div className="relative min-h-0 flex-1">
+                            {markdownLoadingVisible && (
+                              <CenteredStatus
+                                title="Rendering Markdown…"
+                                message="Preparing the Markdown preview."
+                                className="pointer-events-none absolute inset-0 z-10 bg-background"
+                              />
+                            )}
                             <Suspense fallback={null}>
                               {svgPath != null ? (
                                 <SVGPreview
@@ -2184,11 +2187,13 @@ export function Workbench({
         {(paletteMounted || commandPaletteOpen) && (
           <Suspense
             fallback={
-              <LoadingIndicator
-                pending={commandPaletteOpen}
-                label="Opening command palette…"
-                className={`${loadingOverlayClass.replace('absolute', 'fixed')} z-50`}
-              />
+              <LoadingIndicator pending={commandPaletteOpen}>
+                <CenteredStatus
+                  title="Opening command palette…"
+                  message="Preparing commands and search."
+                  className="pointer-events-none fixed inset-0 z-50"
+                />
+              </LoadingIndicator>
             }
           >
             <CommandPalette
@@ -2357,16 +2362,13 @@ export function Workbench({
         )}
       </div>
       {loadingPath != null && <LoadingScreen path={loadingPath} />}
-      <LoadingIndicator
-        pending={folderSwitchTransition != null}
-        operation={folderSwitchTransition?.id}
-        label={
-          folderSwitchTransition == null
-            ? undefined
-            : `Opening ${folderDisplayName(folderSwitchTransition.path)}…`
-        }
-        className={loadingOverlayClass.replace('absolute', 'fixed')}
-      />
+      {folderSwitchTransition != null && (
+        <LoadingScreen
+          key={folderSwitchTransition.id}
+          path={folderSwitchTransition.path}
+          startedAt={folderSwitchTransition.startedAt}
+        />
+      )}
     </>
   )
 }

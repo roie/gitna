@@ -1,4 +1,5 @@
-import { LoadingIndicator, loadingOverlayClass } from '../../components/ui/loading'
+import { LoadingIndicator } from '../../components/ui/loading'
+import { CenteredStatus } from '../viewer/review-status'
 import { IconComment, IconFilter } from '@pierre/icons'
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
 import { Agents } from './agents'
@@ -110,9 +111,21 @@ export function Conversations({
             pending={model.listPending}
             settled={!model.listPending && model.error != null}
             operation={model}
-            label="Loading conversations…"
-            className={loadingOverlayClass}
-          />
+          >
+            <CenteredStatus
+              title="Loading conversations…"
+              message="Reading conversations for this folder."
+              className="pointer-events-none absolute inset-0 z-10 bg-background"
+            />
+          </LoadingIndicator>
+          {!model.listPending && model.error != null && (
+            <CenteredStatus
+              title="Couldn’t load conversations"
+              message={model.error}
+              error
+              onRetry={() => void model.load()}
+            />
+          )}
           {model.listLoaded && (
             <ConversationList
               commentSections={sections}

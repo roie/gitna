@@ -22,26 +22,12 @@ export function useLoadingIndicator(pending: boolean, operation?: unknown, start
   return pending && state.pending && Object.is(state.operation, operation) && state.visible
 }
 
-export const loadingOverlayClass =
-  'pointer-events-none absolute inset-be-3 inset-e-3 z-20 max-w-[calc(100%-1.5rem)] truncate rounded border border-border bg-background px-3 py-2 text-xs text-muted-foreground'
-
-export function LoadingIndicator({
-  pending = true,
-  operation,
-  startedAt,
+export function useLoadingIndicatorVisibility(
+  pending: boolean,
+  operation?: unknown,
+  startedAt?: number,
   settled = false,
-  label,
-  className,
-  children,
-}: {
-  pending?: boolean
-  operation?: unknown
-  startedAt?: number
-  settled?: boolean
-  label?: string
-  className?: string
-  children?: ReactNode
-}) {
+): boolean {
   const due = useLoadingIndicator(pending && !settled, operation, startedAt)
   const [shown, setShown] = useState<{ operation: unknown; until: number } | null>(null)
   const current = shown != null && Object.is(shown.operation, operation) ? shown : null
@@ -64,6 +50,26 @@ export function LoadingIndicator({
     return () => window.clearTimeout(timer)
   }, [pending, current])
 
-  if (settled || (!due && current == null)) return null
+  return !settled && (due || current != null)
+}
+
+export function LoadingIndicator({
+  pending = true,
+  operation,
+  startedAt,
+  settled = false,
+  label,
+  className,
+  children,
+}: {
+  pending?: boolean
+  operation?: unknown
+  startedAt?: number
+  settled?: boolean
+  label?: string
+  className?: string
+  children?: ReactNode
+}) {
+  if (!useLoadingIndicatorVisibility(pending, operation, startedAt, settled)) return null
   return label == null ? children : <p role="status" className={className}>{label}</p>
 }

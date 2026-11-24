@@ -124,6 +124,7 @@ export function useFolderSwitch({
   const [folderSwitchTransition, setFolderSwitchTransition] = useState<{
     id: number
     path: string
+    startedAt: number
   } | null>(null)
   const nextFolderSwitchIDRef = useRef(0)
   const folderSwitchRestoreFocusRef = useRef<HTMLElement | null>(null)
@@ -160,7 +161,7 @@ export function useFolderSwitch({
         previousOperation?.previousFocus ??
         (document.activeElement instanceof HTMLElement ? document.activeElement : null)
       folderSwitchOperationRef.current = { controller, id, previousFocus }
-      setFolderSwitchTransition({ id, path })
+      setFolderSwitchTransition({ id, path, startedAt: performance.now() })
       const traceStartup = startupTraceEnabled()
       if (traceStartup) {
         try {

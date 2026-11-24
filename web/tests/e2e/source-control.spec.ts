@@ -1303,7 +1303,7 @@ test('a delayed destination snapshot restores focus when the workbench becomes u
   try {
     await page.getByRole('combobox', { name: 'Folder path' }).fill(folder)
     await page.getByRole('button', { name: 'Switch folder' }).click()
-    await expect(page.getByRole('status').filter({ hasText: 'Opening focus-destination…' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Opening focus-destination', exact: true })).toBeVisible()
     await expect(page).toHaveURL(app.url)
   } finally {
     release()
@@ -1427,7 +1427,7 @@ test('a stale folder switch cannot replace the current status or error', async (
   let transitionVisibleAtRequest = false
   let startupRecordedBeforeRequest = false
   await page.route('**/api/v1/folder', async (route) => {
-    transitionVisibleAtRequest ||= (await page.getByText(`Opening ${longName}…`, { exact: true }).count()) === 1
+    transitionVisibleAtRequest ||= (await page.locator('[data-folder-loading]').count()) === 1
     startupRecordedBeforeRequest = await page.evaluate(() => {
       const raw = sessionStorage.getItem('gitna:switch-start')
       if (raw == null) return false
@@ -1446,10 +1446,10 @@ test('a stale folder switch cannot replace the current status or error', async (
 
   await pathInput.fill(target)
   await page.getByRole('button', { name: 'Switch folder' }).click()
-  const opening = page.getByText(`Opening ${longName}…`, { exact: true })
+  const opening = page.getByRole('heading', { name: `Opening ${longName}`, exact: true })
   await expect(opening).toBeVisible()
   await expect(opening).toHaveCSS('text-overflow', 'ellipsis')
-  await expect(page.locator('[data-folder-loading]')).toHaveCount(0)
+  await expect(page.locator('[data-folder-loading]')).toHaveCount(1)
   await expect(page).toHaveTitle(originalTitle)
   expect(transitionVisibleAtRequest).toBe(false)
   await expect.poll(() => startupRecordedBeforeRequest).toBe(true)
@@ -1469,7 +1469,7 @@ test('a stale folder switch cannot replace the current status or error', async (
   await page.evaluate(() =>
     document.querySelector<HTMLInputElement>('[aria-label="Folder path"]')?.form?.requestSubmit(),
   )
-  const replacement = page.getByText(`Opening ${replacementName}…`, { exact: true })
+  const replacement = page.getByRole('heading', { name: `Opening ${replacementName}`, exact: true })
   await expect(replacement).toBeVisible()
   await expect(opening).toHaveCount(0)
 

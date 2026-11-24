@@ -1,4 +1,3 @@
-import { LoadingIndicator, loadingOverlayClass } from '../../components/ui/loading'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import type { CodeViewHandle } from '@pierre/diffs/react'
@@ -56,11 +55,8 @@ export function Blame({
   const [line, setLine] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tooltipOpen, setTooltipOpen] = useState(false)
-  const [result, setResult] = useState<{ key: string; blame?: FileBlame; error?: string } | null>(
-    null,
-  )
-  const current = result?.key === key ? result : null
-  const fileBlame = current?.blame
+  const [result, setResult] = useState<{ key: string; blame: FileBlame } | null>(null)
+  const fileBlame = result?.key === key ? result.blame : null
   const history = useMemo(
     () =>
       fileBlame == null || line == null || dirty || indexMissing
@@ -189,18 +185,18 @@ export function Blame({
     const controller = new AbortController()
     void api.fileBlame(path, controller.signal, maxBytes).then(
       (blame) => {
-        if (controller.signal.aborted) return
-        if (blame.contentHash !== contentHash || blame.headOid !== (headOid ?? '')) {
-          setResult({ key })
+        if (
+          controller.signal.aborted ||
+          blame.contentHash !== contentHash ||
+          blame.headOid !== (headOid ?? '')
+        )
           return
-        }
         if (cache.size >= 4) cache.clear()
         cache.set(key, blame)
         setResult({ key, blame })
       },
-      (reason: unknown) => {
-        if (!controller.signal.aborted)
-          setResult({ key, error: reason instanceof Error ? reason.message : String(reason) })
+      () => {
+        if (!controller.signal.aborted) setResult(null)
       },
     )
     return () => controller.abort()
@@ -216,18 +212,6 @@ export function Blame({
 
   return (
     <div className="pointer-events-none absolute inset-0 z-10 overflow-clip">
-      <LoadingIndicator
-        pending={api.fileBlame != null && contentHash != null && current == null}
-        operation={key}
-        settled={current?.error != null}
-        label="Loading blame…"
-        className={loadingOverlayClass}
-      />
-      {current?.error != null && (
-        <p role="alert" className={loadingOverlayClass}>
-          Could not load blame: {current.error}
-        </p>
-      )}
       <div
         ref={overlayRef}
         className="pointer-events-auto invisible absolute text-xs leading-5 text-muted-foreground/65"

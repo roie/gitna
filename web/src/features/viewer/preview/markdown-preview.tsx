@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent 
 import { useStableCallback } from '@pierre/diffs/react'
 import { useMarkdownTheme } from '../../../lib/theme/markdown-theme'
 import { renderMarkdownPreview, resolveRepositoryPath } from './render-markdown'
+import { CenteredStatus } from '../review-status'
 
 export type MarkdownViewMode = 'editor' | 'preview' | 'split'
 
@@ -90,34 +91,42 @@ export function MarkdownPreview({
     >
       {error == null ? (
         value == null ? null : tooLarge ? (
-          <div className="m-4 rounded border p-4 text-sm" role="alert">
-            Markdown preview is limited to 512 KiB. Open the file in the editor to continue working.
-          </div>
-        ) : (
-          <article
-            ref={scrollRef}
-            tabIndex={0}
-            aria-label="Rendered Markdown"
-            aria-busy={rendering}
-            onScroll={(event) => onScroll?.(event.currentTarget)}
-            onClick={onClick}
-            className="markdown-preview cv-scrollbar min-h-0 flex-1 overflow-auto overscroll-contain px-4 py-5 text-sm sm:px-6"
-          >
-            <div className="mx-auto w-full max-w-3xl">
-              {rendered.error != null && (
-                <div role="alert">Unable to render this Markdown file: {rendered.error}</div>
-              )}
-              <div ref={setContainer} data-markdown="root" />
-            </div>
-          </article>
-        )
+          <CenteredStatus
+            title="Markdown preview is limited to 512 KiB."
+            message="Open the file in the editor to continue working."
+            error
+            className="flex-1"
+          />
+        ) : rendered.error != null ? (
+          <CenteredStatus
+            title="Unable to render this Markdown file"
+            message={rendered.error}
+            error
+            className="pointer-events-none absolute inset-0 bg-background"
+          />
+        ) : null
       ) : (
-        <div
-          className="m-4 rounded border border-destructive/40 p-4 text-sm text-destructive"
-          role="alert"
+        <CenteredStatus
+          title="Unable to load this Markdown file"
+          message={error}
+          error
+          className="flex-1"
+        />
+      )}
+      {value != null && !tooLarge && error == null && (
+        <article
+          ref={scrollRef}
+          tabIndex={0}
+          aria-label="Rendered Markdown"
+          aria-busy={rendering}
+          onScroll={(event) => onScroll?.(event.currentTarget)}
+          onClick={onClick}
+          className="markdown-preview cv-scrollbar min-h-0 flex-1 overflow-auto overscroll-contain px-4 py-5 text-sm sm:px-6"
         >
-          Unable to load this Markdown file: {error}
-        </div>
+          <div className="mx-auto w-full max-w-3xl">
+            <div ref={setContainer} data-markdown="root" />
+          </div>
+        </article>
       )}
     </section>
   )

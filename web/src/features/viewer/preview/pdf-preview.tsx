@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { LoadingIndicator, loadingOverlayClass } from '../../../components/ui/loading'
+import { LoadingIndicator } from '../../../components/ui/loading'
+import { CenteredStatus } from '../review-status'
 
 interface PDFLease {
   token: string
@@ -142,13 +143,20 @@ export function PDFPreview({
         pending={attempt > 0 && url == null && error == null}
         operation={`${path}\u0000${attempt}`}
         settled={error != null}
-        label="Loading PDF…"
-        className={loadingOverlayClass}
-      />
+      >
+        <CenteredStatus
+          title="Loading PDF…"
+          message="Preparing the PDF preview."
+          className="pointer-events-none absolute inset-0 z-10 bg-background"
+        />
+      </LoadingIndicator>
       {error != null ? (
-        <p role="alert" className="m-auto max-w-lg p-4 text-center text-sm text-muted-foreground">
-          {error}
-        </p>
+        <CenteredStatus
+          title="Couldn’t load the PDF preview"
+          message={error}
+          error
+          className="flex-1"
+        />
       ) : url == null ? (
         <div className="flex min-h-0 flex-1" />
       ) : (

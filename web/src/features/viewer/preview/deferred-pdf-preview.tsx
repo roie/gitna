@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { LoadingIndicator, loadingOverlayClass } from '../../../components/ui/loading'
+import { LoadingIndicator } from '../../../components/ui/loading'
+import { CenteredStatus } from '../review-status'
 
 let previewModule: typeof import('./pdf-preview') | undefined
 
@@ -28,18 +29,26 @@ export function DeferredPDFPreview({
   }, [finish])
   const PDFPreview = preview?.PDFPreview
   return (
-    <section className="relative flex h-full min-h-0 flex-col bg-background" aria-label="Media preview">
-      <LoadingIndicator
-        pending={result == null}
-        settled={result === true}
-        label="Loading PDF…"
-        className={loadingOverlayClass}
-      />
+    <section
+      className="relative flex h-full min-h-0 flex-col bg-background"
+      aria-label="Media preview"
+    >
+      <LoadingIndicator pending={result == null} settled={result === true}>
+        <CenteredStatus
+          title="Loading PDF…"
+          message="Preparing the PDF preview."
+          className="pointer-events-none absolute inset-0 z-10 bg-background"
+        />
+      </LoadingIndicator>
       {PDFPreview == null ? (
         result === true && (
-          <p role="alert" className="m-auto p-4 text-sm">
-            Could not load the PDF preview. Reload to try again.
-          </p>
+          <CenteredStatus
+            title="Couldn’t load the PDF preview"
+            message="Reload to try again."
+            error
+            className="flex-1"
+            onRetry={() => window.location.reload()}
+          />
         )
       ) : (
         <PDFPreview path={path} standalone={standalone} onReady={finish} />

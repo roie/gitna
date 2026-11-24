@@ -358,7 +358,10 @@ for (const speed of ['fast', 'slow'] as const) {
     }
   })
 
-  test(`folder switch retains the workbench through the destination snapshot (${speed})`, async ({ page, app }) => {
+  test(`folder switch retains the workbench through the destination snapshot (${speed})`, async ({
+    page,
+    app,
+  }) => {
     const folder = join(dirname(app.repo), 'destination')
     mkdirSync(folder)
     await page.goto(app.url)
@@ -366,7 +369,7 @@ for (const speed of ['fast', 'slow'] as const) {
     await expect(input).toHaveValue(app.repo)
     await input.fill(folder)
     const pending = await hold(page, '**/api/v1/snapshot')
-    const status = page.getByText('Opening destination…', { exact: true })
+    const status = page.getByRole('heading', { name: 'Opening destination', exact: true })
     const review = page.locator('[aria-label="Review"]')
     try {
       await pause(page)
@@ -375,7 +378,7 @@ for (const speed of ['fast', 'slow'] as const) {
       const route = await pending.request
       await checkThreshold(page, status, slow)
       expect(await review.boundingBox()).toEqual(box)
-      await expect(page.locator('[data-folder-loading]')).toHaveCount(0)
+      await expect(page.locator('[data-folder-loading]')).toHaveCount(slow ? 1 : 0)
       expect(page.url()).toBe(app.url)
       await route.continue()
       pending.release()
@@ -387,7 +390,10 @@ for (const speed of ['fast', 'slow'] as const) {
     }
   })
 
-  test(`first Markdown split waits for rendered content (${speed})`, async ({ page, app }) => {
+  test(`first Markdown split opens with content or delayed centered feedback (${speed})`, async ({
+    page,
+    app,
+  }) => {
     writeFileSync(join(app.repo, 'article.md'), '# Preview ready\n')
     await page.addInitScript(() => Reflect.deleteProperty(window, 'requestIdleCallback'))
     await page.goto(app.url)
@@ -401,9 +407,16 @@ for (const speed of ['fast', 'slow'] as const) {
       await pause(page)
       await button.click()
       const route = await pending.request
-      await checkThreshold(page, status, slow)
+      const split = page.locator('.markdown-split-view')
+      await page.clock.runFor(slow ? 199 : 80)
+      await expect(status).toHaveCount(0)
       expect(await editor.boundingBox()).toEqual(box)
-      await expect(page.getByRole('region', { name: 'Markdown preview' })).toHaveCount(0)
+      await expect(split).toHaveCount(0)
+      if (slow) {
+        await page.clock.runFor(2)
+        await expect(split.getByRole('status', { name: '' })).toContainText('Rendering Markdown…')
+        expect((await editor.boundingBox())!.width).toBeLessThan(box!.width)
+      }
       await route.continue()
       pending.release()
       await expect(page.getByRole('heading', { name: 'Preview ready' })).toBeVisible()
@@ -414,7 +427,10 @@ for (const speed of ['fast', 'slow'] as const) {
     }
   })
 
-  test(`standalone PDF covers the chunk and lease with one indicator (${speed})`, async ({ page, app }) => {
+  test(`standalone PDF covers the chunk and lease with one indicator (${speed})`, async ({
+    page,
+    app,
+  }) => {
     writeFileSync(join(app.repo, 'pending.pdf'), pdfFixture())
     const pending = await hold(page, '**/assets/pdf-preview-*.js')
     const status = page.getByText('Loading PDF…', { exact: true })
@@ -458,7 +474,10 @@ for (const speed of ['fast', 'slow'] as const) {
     }
   })
 
-  test(`Conversations only shows empty after a successful list (${speed})`, async ({ page, app }) => {
+  test(`Conversations only shows empty after a successful list (${speed})`, async ({
+    page,
+    app,
+  }) => {
     await page.goto(app.url)
     await page.getByRole('button', { name: 'Display settings' }).click()
     const pending = await hold(page, '**/api/v1/conversations?*')
@@ -470,7 +489,7 @@ for (const speed of ['fast', 'slow'] as const) {
       await page.getByRole('switch', { name: 'Conversations' }).click()
       await page.keyboard.press('Escape')
       const header = pane.locator('[data-section=conversations]')
-      if (await header.getAttribute('aria-expanded') !== 'true') await header.click()
+      if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click()
       const route = await pending.request
       const box = await pane.boundingBox()
       await checkThreshold(page, status, slow)
@@ -486,12 +505,12 @@ for (const speed of ['fast', 'slow'] as const) {
     }
   })
 
-  test(`inline blame delays feedback and preserves the editor (${speed})`, async ({ page, app }) => {
+  test(`inline blame waits quietly without moving the editor (${speed})`, async ({ page, app }) => {
     await page.goto(app.url)
     const toggle = page.getByRole('switch', { name: 'Inline blame' })
     const settings = page.getByRole('button', { name: 'Display settings' })
     await settings.click()
-    if (await toggle.getAttribute('aria-checked') === 'true') await toggle.click()
+    if ((await toggle.getAttribute('aria-checked')) === 'true') await toggle.click()
     await page.keyboard.press('Escape')
     await openFile(page, 'main.txt')
     await settings.click()
@@ -506,13 +525,13 @@ for (const speed of ['fast', 'slow'] as const) {
       await page.keyboard.press('Control+Home')
       const route = await pending.request
       const box = await editor.boundingBox()
-      await checkThreshold(page, status, slow)
+      await page.clock.runFor(slow ? 600 : 80)
+      await expect(status).toHaveCount(0)
       expect(await editor.boundingBox()).toEqual(box)
       await route.continue()
       pending.release()
       await expect(page.getByRole('button', { name: /Open commit .*main change/ })).toBeVisible()
-      if (slow) await checkMinimum(page, status)
-      else await expect(status).toHaveCount(0)
+      await expect(status).toHaveCount(0)
     } finally {
       pending.release()
     }

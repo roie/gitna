@@ -2,6 +2,7 @@
 import { IconCiWarningFill, IconRefresh } from '@pierre/icons'
 import { useLoadingIndicator } from '../../components/ui/loading'
 
+import { cn } from '@/lib/cn'
 import { Button } from '@/components/ui/button'
 import type { ViewerLoadState } from '@/lib/review-types'
 
@@ -60,18 +61,47 @@ export function ReviewStatus({
           : 'Reading the patch and showing files as they arrive…'
 
   return (
+    <CenteredStatus
+      title={title}
+      message={message}
+      error={isError}
+      hidden={!isError && !loadingVisible}
+      onRetry={onRetry}
+      onOpenAnyway={onOpenAnyway}
+    />
+  )
+}
+
+export function CenteredStatus({
+  title,
+  message,
+  error = false,
+  hidden = false,
+  className,
+  onRetry,
+  onOpenAnyway,
+}: {
+  title: string
+  message: string
+  error?: boolean
+  hidden?: boolean
+  className?: string
+  onRetry?: () => void
+  onOpenAnyway?: () => void
+}) {
+  return (
     <div
-      className="col-span-full flex min-h-0 items-center justify-center p-6"
-      style={{ visibility: !isError && !loadingVisible ? 'hidden' : undefined }}
+      className={cn('col-span-full flex min-h-0 items-center justify-center p-6', className)}
+      style={{ visibility: hidden ? 'hidden' : undefined }}
     >
       <section
-        hidden={!isError && !loadingVisible}
-        role={isError ? 'alert' : 'status'}
+        hidden={hidden}
+        role={error ? 'alert' : 'status'}
         aria-live="polite"
-        aria-busy={!isError || undefined}
+        aria-busy={!error || undefined}
         className="w-full max-w-md p-5 text-center"
       >
-        {isError ? (
+        {error ? (
           <IconCiWarningFill className="text-muted-foreground mx-auto mb-3 size-5" />
         ) : (
           <IconRefresh
@@ -81,7 +111,7 @@ export function ReviewStatus({
         )}
         <h2 className="text-foreground text-sm font-medium">{title}</h2>
         <p className="text-muted-foreground mt-1 text-sm text-pretty">{message}</p>
-        {isError && (onOpenAnyway != null || onRetry != null) && (
+        {error && (onOpenAnyway != null || onRetry != null) && (
           <Button type="button" className="mbs-4" onClick={onOpenAnyway ?? onRetry}>
             {onOpenAnyway == null ? 'Try again' : 'Open anyway'}
           </Button>
