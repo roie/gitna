@@ -302,6 +302,19 @@ test('workspace search delays its label but renders results immediately after ca
   }
 })
 
+test('the workbench preloads Markdown before PDF without opening either preview', async ({ page, app }) => {
+  const previews: string[] = []
+  page.on('request', (request) => {
+    const chunk = new URL(request.url()).pathname.match(/\/assets\/(markdown|pdf)-preview-[^/]+\.js$/)
+    if (chunk != null) previews.push(chunk[1]!)
+  })
+  await page.goto(app.url)
+  await expect(page.getByRole('region', { name: 'Review', exact: true })).toBeVisible()
+  await expect.poll(() => previews).toEqual(['markdown', 'pdf'])
+  await expect(page.getByRole('region', { name: 'Markdown preview' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Media preview' })).toHaveCount(0)
+})
+
 async function checkThreshold(page: Page, status: ReturnType<Page['getByRole']>, slow: boolean) {
   await page.clock.runFor(slow ? 199 : 80)
   await expect(status).toHaveCount(0)
@@ -376,6 +389,7 @@ for (const speed of ['fast', 'slow'] as const) {
 
   test(`first Markdown split waits for rendered content (${speed})`, async ({ page, app }) => {
     writeFileSync(join(app.repo, 'article.md'), '# Preview ready\n')
+    await page.addInitScript(() => Reflect.deleteProperty(window, 'requestIdleCallback'))
     await page.goto(app.url)
     await openFile(page, 'article.md')
     const pending = await hold(page, '**/assets/markdown-preview-*.js')

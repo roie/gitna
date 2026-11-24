@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { PDFPreview } from './pdf-preview'
+import { DeferredPDFPreview } from './deferred-pdf-preview'
 import { useLoadingIndicator } from '../../../components/ui/loading'
 
 export function nativeMediaKind(path: string): 'audio' | 'video' | 'pdf' | null {
@@ -62,13 +62,7 @@ export function MediaPreview({ path, onReady }: { path: string; onReady?: () => 
     }
   }, [source, state, attempt])
 
-  if (kind === 'pdf') {
-    return (
-      <section className="flex h-full min-h-0 flex-col bg-background" aria-label="Media preview">
-        <PDFPreview path={path} onReady={onReady} />
-      </section>
-    )
-  }
+  if (kind === 'pdf') return <DeferredPDFPreview key={path} path={path} onReady={onReady} />
 
   const failed = state === 'error' || state === 'missing'
   return (

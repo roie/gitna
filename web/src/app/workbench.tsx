@@ -8,6 +8,7 @@ import { useThemeController } from '@pierre/theming/react'
 import {
   Suspense,
   lazy,
+  type ComponentProps,
   type CSSProperties,
   type ReactNode,
   type Ref,
@@ -70,6 +71,7 @@ import {
   type ReviewTarget,
 } from '../features/viewer/use-review-target'
 import { usePreview } from '../features/viewer/use-preview'
+import { loadPDFPreview } from '../features/viewer/preview/deferred-pdf-preview'
 import { SVGPreview } from '../features/viewer/preview/svg-preview'
 import { MediaPreview, nativeMediaKind } from '../features/viewer/preview/media-preview'
 import { FolderEmptyState, GitnaEmptyState } from './empty-state'
@@ -90,11 +92,20 @@ const CommandPalette = lazy(() =>
 const FindInFiles = lazy(() =>
   import('../features/search/find-in-files').then(({ FindInFiles }) => ({ default: FindInFiles })),
 )
-const MarkdownPreview = lazy(() =>
-  import('../features/viewer/preview/markdown-preview').then(({ MarkdownPreview }) => ({
-    default: MarkdownPreview,
-  })),
+let markdownModule: typeof import('../features/viewer/preview/markdown-preview') | undefined
+
+async function loadMarkdownPreview() {
+  return markdownModule ??= await import('../features/viewer/preview/markdown-preview')
+}
+
+const LazyMarkdownPreview = lazy(() =>
+  loadMarkdownPreview().then(({ MarkdownPreview }) => ({ default: MarkdownPreview })),
 )
+
+function MarkdownPreview(props: ComponentProps<typeof LazyMarkdownPreview>) {
+  const [Preview] = useState(() => markdownModule?.MarkdownPreview ?? LazyMarkdownPreview)
+  return <Preview {...props} />
+}
 
 const rasterImagePattern = /\.(?:gif|jpe?g|png|webp)$/i
 
@@ -1678,6 +1689,24 @@ export function Workbench({
   const untitledSaveBudget =
     pendingUntitledSaveAs == null ? undefined : repository.draftMaxBytes(pendingUntitledSaveAs)
   const startupLoading = repository.snapshot == null && repository.error == null
+  const readyToPreload = repository.snapshot != null
+  useEffect(() => {
+    if (!readyToPreload || typeof window.requestIdleCallback !== 'function') return
+    let cancelled = false
+    let idle = window.requestIdleCallback(() => {
+      void loadMarkdownPreview().catch(() => {}).then(() => {
+        if (!cancelled) {
+          idle = window.requestIdleCallback(() => {
+            void loadPDFPreview().catch(() => {})
+          })
+        }
+      })
+    })
+    return () => {
+      cancelled = true
+      window.cancelIdleCallback(idle)
+    }
+  }, [readyToPreload])
   const loadingPath = startupLoading
     ? decodeURIComponent(window.location.pathname.split('/').filter(Boolean).at(-1) ?? 'folder')
     : null

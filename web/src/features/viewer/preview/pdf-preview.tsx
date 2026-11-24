@@ -139,7 +139,7 @@ export function PDFPreview({
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col">
       <LoadingIndicator
-        pending={(!standalone || attempt > 0) && url == null && error == null}
+        pending={attempt > 0 && url == null && error == null}
         operation={`${path}\u0000${attempt}`}
         settled={error != null}
         label="Loading PDF…"
