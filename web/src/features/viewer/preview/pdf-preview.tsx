@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useLoadingIndicator } from '../../../components/ui/loading'
+import { LoadingIndicator, loadingOverlayClass } from '../../../components/ui/loading'
 
 interface PDFLease {
   token: string
@@ -14,19 +14,14 @@ export function PDFPreview({
 }: {
   path: string
   standalone?: boolean
-  onReady?: () => void
+  onReady?: (failed: boolean) => void
 }) {
   const [attempt, setAttempt] = useState(0)
   const [url, setURL] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const loadingVisible = useLoadingIndicator(
-    url == null && error == null,
-    `${path}\u0000${attempt}`,
-  )
-
   useEffect(() => {
-    if (url != null || error != null) onReady?.()
+    if (url != null || error != null) onReady?.(error != null)
   }, [url, error, onReady])
 
   useEffect(() => {
@@ -142,19 +137,20 @@ export function PDFPreview({
   }, [path, attempt])
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col">
+    <div className="relative flex h-full min-h-0 w-full flex-col">
+      <LoadingIndicator
+        pending={(!standalone || attempt > 0) && url == null && error == null}
+        operation={`${path}\u0000${attempt}`}
+        settled={error != null}
+        label="Loading PDF…"
+        className={loadingOverlayClass}
+      />
       {error != null ? (
-        <p role="status" className="m-auto max-w-lg p-4 text-center text-sm text-muted-foreground">
+        <p role="alert" className="m-auto max-w-lg p-4 text-center text-sm text-muted-foreground">
           {error}
         </p>
       ) : url == null ? (
-        <div className="flex min-h-0 flex-1">
-          {loadingVisible && (
-            <p role="status" className="m-auto p-4 text-sm text-muted-foreground">
-              Loading PDF…
-            </p>
-          )}
-        </div>
+        <div className="flex min-h-0 flex-1" />
       ) : (
         // Native PDF plugins do not run in sandboxed iframes. This URL belongs
         // to a separate PDF-only origin, never the privileged application.

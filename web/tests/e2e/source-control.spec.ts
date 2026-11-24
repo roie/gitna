@@ -1303,12 +1303,12 @@ test('a delayed destination snapshot restores focus when the workbench becomes u
   try {
     await page.getByRole('combobox', { name: 'Folder path' }).fill(folder)
     await page.getByRole('button', { name: 'Switch folder' }).click()
-    await expect(page).toHaveURL(/focus-destination\/$/)
-    await expect(page.locator('[data-folder-loading]')).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: 'Opening focus-destination…' })).toBeVisible()
+    await expect(page).toHaveURL(app.url)
   } finally {
     release()
   }
-  await expect(page.locator('[data-folder-loading]')).toHaveCount(0)
+  await expect(page).toHaveURL(/focus-destination\/$/)
   await expect(page.getByRole('region', { name: 'Review' })).toBeFocused()
 })
 
@@ -1408,7 +1408,7 @@ test('workbench load failure offers recovery instead of an empty screen', async 
   await expect(page.getByRole('region', { name: 'Review', exact: true })).toBeVisible()
 })
 
-test('same-tab folder switching shows and restores a branded transition', async ({ page, app }) => {
+test('a stale folder switch cannot replace the current status or error', async ({ page, app }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(`${app.url}?trace-startup=1`)
   await expect(page).toHaveTitle(`${basename(app.repo)} - Gitna`)
@@ -1427,7 +1427,7 @@ test('same-tab folder switching shows and restores a branded transition', async 
   let transitionVisibleAtRequest = false
   let startupRecordedBeforeRequest = false
   await page.route('**/api/v1/folder', async (route) => {
-    transitionVisibleAtRequest = (await page.locator('[data-folder-loading]').count()) === 1
+    transitionVisibleAtRequest ||= (await page.getByText(`Opening ${longName}…`, { exact: true }).count()) === 1
     startupRecordedBeforeRequest = await page.evaluate(() => {
       const raw = sessionStorage.getItem('gitna:switch-start')
       if (raw == null) return false
@@ -1446,18 +1446,12 @@ test('same-tab folder switching shows and restores a branded transition', async 
 
   await pathInput.fill(target)
   await page.getByRole('button', { name: 'Switch folder' }).click()
-  const transition = page.locator('[data-folder-loading]')
-  await expect(transition).toBeVisible()
-  await expect(transition).toHaveAttribute('aria-busy', 'true')
-  await expect(transition.getByText('Gitna', { exact: true })).toBeVisible()
-  await expect(transition.locator('img[src="./gitna-logo-dark.png"]')).toBeVisible()
-  const heading = transition.getByRole('heading', { name: `Opening ${longName}` })
-  await expect(heading).toBeVisible()
-  await expect(heading).toHaveCSS('text-overflow', 'ellipsis')
-  await expect(transition.getByRole('status')).toHaveText('Preparing your folder…')
-  await expect(transition.locator('.animate-spin')).toHaveCSS('animation-name', 'none')
-  await expect(page).toHaveTitle(`Opening ${longName} - Gitna`)
-  await expect.poll(() => transitionVisibleAtRequest).toBe(true)
+  const opening = page.getByText(`Opening ${longName}…`, { exact: true })
+  await expect(opening).toBeVisible()
+  await expect(opening).toHaveCSS('text-overflow', 'ellipsis')
+  await expect(page.locator('[data-folder-loading]')).toHaveCount(0)
+  await expect(page).toHaveTitle(originalTitle)
+  expect(transitionVisibleAtRequest).toBe(false)
   await expect.poll(() => startupRecordedBeforeRequest).toBe(true)
 
   // A newer programmatic switch aborts the stale request and owns restoration.
@@ -1475,12 +1469,12 @@ test('same-tab folder switching shows and restores a branded transition', async 
   await page.evaluate(() =>
     document.querySelector<HTMLInputElement>('[aria-label="Folder path"]')?.form?.requestSubmit(),
   )
-  await expect(
-    transition.getByRole('heading', { name: `Opening ${replacementName}`, exact: true }),
-  ).toBeVisible()
+  const replacement = page.getByText(`Opening ${replacementName}…`, { exact: true })
+  await expect(replacement).toBeVisible()
+  await expect(opening).toHaveCount(0)
 
   releaseRequest()
-  await expect(transition).toHaveCount(0)
+  await expect(replacement).toHaveCount(0)
   await expect(page).toHaveTitle(originalTitle)
   await expect(page.getByRole('button', { name: 'Switch folder' })).toBeFocused()
   await expect(page.getByRole('alert')).toContainText(
@@ -3390,15 +3384,14 @@ test('Gitna Home searches recent folders and protects dirty drafts', async ({ pa
   await openOtherInNewTab.click()
   const otherPage = await popupPromise
   try {
-    const loadingLogo = otherPage.locator('.brand img')
-    await expect(loadingLogo).toBeVisible()
-    await expect(otherPage.locator('.brand')).toHaveText('Gitna')
-    await expect
-      .poll(() => loadingLogo.evaluate((image: HTMLImageElement) => image.naturalWidth))
-      .toBeGreaterThan(64)
     await expect(
       otherPage.getByRole('heading', { name: `Opening ${basename(otherFolder)}`, exact: true }),
     ).toBeVisible()
+    const loadingLogo = otherPage.locator('[data-folder-loading] img:visible')
+    await expect(loadingLogo).toBeVisible()
+    await expect
+      .poll(() => loadingLogo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+      .toBeGreaterThan(64)
     await expect(otherPage.getByRole('status')).toHaveText('Preparing your folder…')
     await expect(otherPage).toHaveTitle(`Opening ${basename(otherFolder)} - Gitna`)
     if (process.env.GITNA_CAPTURE_REVIEW_FIXES) {

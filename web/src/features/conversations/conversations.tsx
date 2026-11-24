@@ -1,3 +1,4 @@
+import { LoadingIndicator, loadingOverlayClass } from '../../components/ui/loading'
 import { IconComment, IconFilter } from '@pierre/icons'
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
 import { Agents } from './agents'
@@ -104,23 +105,32 @@ export function Conversations({
         onOpenChange={onOpenChange}
       />
       {open && (
-        <div className="min-h-0 flex-1">
-          <ConversationList
-            commentSections={sections}
-            emptyTitle={`No ${filter} conversations`}
-            onSelectComment={({ key }) => {
-              const conversation = model.find(key)
-              if (conversation != null) onOpen(conversation)
-            }}
-            onReopen={
-              filter === 'resolved'
-                ? ({ key }) => {
-                    const conversation = model.find(key)
-                    if (conversation != null) void model.setStatus(conversation, 'open')
-                  }
-                : undefined
-            }
+        <div className="relative min-h-0 flex-1">
+          <LoadingIndicator
+            pending={model.listPending}
+            settled={!model.listPending && model.error != null}
+            operation={model}
+            label="Loading conversations…"
+            className={loadingOverlayClass}
           />
+          {model.listLoaded && (
+            <ConversationList
+              commentSections={sections}
+              emptyTitle={`No ${filter} conversations`}
+              onSelectComment={({ key }) => {
+                const conversation = model.find(key)
+                if (conversation != null) onOpen(conversation)
+              }}
+              onReopen={
+                filter === 'resolved'
+                  ? ({ key }) => {
+                      const conversation = model.find(key)
+                      if (conversation != null) void model.setStatus(conversation, 'open')
+                    }
+                  : undefined
+              }
+            />
+          )}
         </div>
       )}
     </section>

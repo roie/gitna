@@ -435,6 +435,8 @@ export class ConversationsModel {
   private readonly unconfirmed = new Map<string, string>()
   private read: Record<string, number> = {}
   version = 0
+  listPending = true
+  listLoaded = false
   error: string | null = null
 
   constructor(readonly api: ConversationsApi) {}
@@ -473,8 +475,11 @@ export class ConversationsModel {
     this.controller?.abort()
     const controller = new AbortController()
     this.controller = controller
+    this.listPending = true
+    this.emit()
     try {
       const list = await this.api.list('', controller.signal)
+      if (controller.signal.aborted) return
       const visible = list.conversations.filter(
         (conversation) => conversation.location?.status !== 'missing',
       )
@@ -489,6 +494,7 @@ export class ConversationsModel {
       }
       this.byContent = byContent
       this.all = visible
+      this.listLoaded = true
       for (const conversation of visible) {
         for (const run of conversation.runs ?? []) {
           if (run.state !== 'running') this.live.delete(run.id)
@@ -517,6 +523,7 @@ export class ConversationsModel {
       if (controller.signal.aborted) return
       this.error = error instanceof Error ? error.message : String(error)
     }
+    this.listPending = false
     this.emit()
   }
 

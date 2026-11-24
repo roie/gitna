@@ -1,12 +1,13 @@
 import type { ColorMode } from '@pierre/theming'
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import { LOADING_INDICATOR_DELAY_MS } from '../components/ui/loading'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import {
   ActionGuardError,
   startupTraceEnabled,
   type GitnaRepository,
 } from '../repository/repository'
-import { folderDisplayName } from './loading-screen'
+import { folderDisplayName, LoadingScreen } from './loading-screen'
 import { resolveFolderHref } from './navigation'
 
 const switchStartupStorageKey = 'gitna:switch-start'
@@ -45,84 +46,49 @@ export function markDestinationStartup(): void {
   }
 }
 
-function gitnaLogoDataUrl(dark: boolean): string | null {
-  const filename = dark ? 'gitna-logo-dark.png' : 'gitna-logo-light.png'
-  const source = [...window.document.images].find((image) => image.src.endsWith(`/${filename}`))
-  if (source == null || !source.complete || source.naturalWidth === 0) return null
-  const canvas = window.document.createElement('canvas')
-  canvas.width = source.naturalWidth
-  canvas.height = source.naturalHeight
-  canvas.getContext('2d')?.drawImage(source, 0, 0)
-  return canvas.toDataURL('image/png')
-}
-
-function renderFolderLoadingDocument(newTab: Window, path: string, colorMode: ColorMode): void {
+function renderFolderLoadingDocument(newTab: Window, path: string, colorMode: ColorMode) {
   const document = newTab.document
-  const folderName = folderDisplayName(path)
-  const assetUrl = (name: string) => new URL(`./${name}`, window.location.href).href
-  const dark =
-    colorMode === 'dark' ||
-    (colorMode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-  const logoUrl =
-    gitnaLogoDataUrl(dark) ?? assetUrl(dark ? 'gitna-logo-dark.png' : 'gitna-logo-light.png')
-
   document.documentElement.lang = 'en'
   document.documentElement.dataset.colorMode = colorMode
-
-  const title = document.createElement('title')
-  title.textContent = `Opening ${folderName} - Gitna`
-  const viewport = document.createElement('meta')
-  viewport.name = 'viewport'
-  viewport.content = 'width=device-width, initial-scale=1'
-  const favicon = document.createElement('link')
-  favicon.rel = 'icon'
-  favicon.type = 'image/png'
-  favicon.href = assetUrl(dark ? 'favicon-dark.png' : 'favicon-light.png')
-  const root = getComputedStyle(window.document.documentElement)
-  const token = (name: string, fallback: string) => root.getPropertyValue(name).trim() || fallback
+  const dark = colorMode === 'dark' ||
+    (colorMode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+  const filename = dark ? 'gitna-logo-dark.png' : 'gitna-logo-light.png'
+  const source = Array.from(window.document.images).find((image) => image.src.endsWith(`/${filename}`))
+  const canvas = window.document.createElement('canvas')
+  let logoURL = new URL(filename, window.location.href).href
+  if (source?.complete && source.naturalWidth > 0) {
+    canvas.width = source.naturalWidth
+    canvas.height = source.naturalHeight
+    canvas.getContext('2d')?.drawImage(source, 0, 0)
+    logoURL = canvas.toDataURL()
+  }
+  const theme = window.getComputedStyle(window.document.documentElement)
+  const token = (name: string, fallback: string) => theme.getPropertyValue(name).trim() || fallback
   const style = document.createElement('style')
   style.textContent = `
-    :root { color-scheme: ${dark ? 'dark' : 'light'}; --bg: ${token('--background', 'Canvas')}; --fg: ${token('--foreground', 'CanvasText')}; --muted: ${token('--muted-foreground', 'GrayText')}; --ring: ${token('--border', 'GrayText')}; }
-    * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--fg); font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    @keyframes show-loading { from { visibility: hidden; } to { visibility: visible; } }
-    main { animation: show-loading 0s ${LOADING_INDICATOR_DELAY_MS}ms both; display: flex; max-width: calc(100vw - 3rem); flex-direction: column; align-items: center; text-align: center; }
-    .brand { display: flex; align-items: center; gap: .625rem; font-size: 1rem; font-weight: 600; }
-    .brand img { width: 40px; height: 40px; }
-    h1 { max-width: 28rem; margin: 1.25rem 0 0; overflow: hidden; text-overflow: ellipsis; font-size: 1.125rem; font-weight: 600; white-space: nowrap; }
-    p { margin: .375rem 0 0; color: var(--muted); font-size: .875rem; }
-    .spinner { width: 18px; height: 18px; margin-top: 1.25rem; border: 2px solid var(--ring); border-top-color: var(--fg); border-radius: 999px; animation: spin .8s linear infinite; }
+    :root { color-scheme: ${dark ? 'dark' : 'light'}; background: ${token('--background', 'Canvas')}; color: ${token('--foreground', 'CanvasText')}; font: 1rem system-ui; }
+    main { min-height: 100vh; display: grid; place-items: center; text-align: center; }
+    body { margin: 0; }
+    main > div > div { display: flex; justify-content: center; align-items: center; gap: .625rem; font-weight: 600; }
+    h1 { max-width: min(28rem, calc(100vw - 3rem)); margin: 1.25rem 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.125rem; }
+    p { margin: .375rem 0 0; color: ${token('--muted-foreground', 'GrayText')}; font-size: .875rem; }
+    main > div > span { display: block; width: 14px; height: 14px; margin: 1.25rem auto 0; border: 2px solid ${token('--border', 'GrayText')}; border-top-color: currentColor; border-radius: 50%; }
+    @media (prefers-reduced-motion: no-preference) { main > div > span { animation: spin .8s linear infinite; } }
     @keyframes spin { to { transform: rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
   `
-  document.head.replaceChildren(title, viewport, favicon, style)
-
-  const main = document.createElement('main')
-  const brand = document.createElement('div')
-  brand.className = 'brand'
-  const logo = document.createElement('img')
-  logo.src = logoUrl
-  logo.alt = ''
-  const brandName = document.createElement('span')
-  brandName.textContent = 'Gitna'
-  brand.replaceChildren(logo, brandName)
-  const heading = document.createElement('h1')
-  heading.textContent = `Opening ${folderName}`
-  const status = document.createElement('p')
-  status.role = 'status'
-  status.textContent = 'Preparing your folder…'
-  const spinner = document.createElement('span')
-  spinner.className = 'spinner'
-  spinner.setAttribute('aria-hidden', 'true')
-  main.replaceChildren(brand, heading, status, spinner)
-  document.body.replaceChildren(main)
+  document.head.replaceChildren(style)
+  document.title = `Opening ${folderDisplayName(path)} - Gitna`
+  const host = document.createElement('div')
+  document.body.replaceChildren(host)
+  const root = createRoot(host)
+  root.render(createElement(LoadingScreen, { path, startedAt: performance.now(), logoURL }))
+  newTab.addEventListener('pagehide', () => root.unmount(), { once: true })
 }
 
 export interface FolderSwitchOperation {
   controller: AbortController
   id: number
   previousFocus: HTMLElement | null
-  previousTitle: string
 }
 
 export function useFolderSwitch({
@@ -144,7 +110,7 @@ export function useFolderSwitch({
   colorMode: ColorMode
   dirty: boolean
   folderURL: string
-  onFolderNavigate?: (href: string) => void
+  onFolderNavigate?: (href: string, signal?: AbortSignal) => Promise<void>
   repository: GitnaRepository
   setHomeOpen: (open: boolean) => void
   setHomeSwitchError: (error: string | null) => void
@@ -189,14 +155,12 @@ export function useFolderSwitch({
       previousOperation?.controller.abort()
       const id = ++nextFolderSwitchIDRef.current
       const controller = new AbortController()
-      const previousTitle = previousOperation?.previousTitle ?? document.title
       const previousFocus =
         restoreFocus ??
         previousOperation?.previousFocus ??
         (document.activeElement instanceof HTMLElement ? document.activeElement : null)
-      folderSwitchOperationRef.current = { controller, id, previousFocus, previousTitle }
+      folderSwitchOperationRef.current = { controller, id, previousFocus }
       setFolderSwitchTransition({ id, path })
-      document.title = `Opening ${folderDisplayName(path)} - Gitna`
       const traceStartup = startupTraceEnabled()
       if (traceStartup) {
         try {
@@ -209,11 +173,6 @@ export function useFolderSwitch({
         }
       }
 
-      // Let React commit the transition before starting potentially expensive
-      // local discovery. This gives immediate, truthful feedback even on a
-      // cold or deeply nested folder.
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-      if (folderSwitchOperationRef.current?.id !== id) return
       try {
         const result = await repository.openFolder(path, controller.signal)
         if (folderSwitchOperationRef.current?.id !== id) return
@@ -231,7 +190,6 @@ export function useFolderSwitch({
           folderSwitchRestoreFocusRef.current = previousFocus
           setFolderSwitchTransition(null)
           setHomeOpen(false)
-          document.title = previousTitle
           try {
             sessionStorage.removeItem(switchStartupStorageKey)
           } catch {
@@ -241,7 +199,7 @@ export function useFolderSwitch({
         }
         allowFolderNavigationRef.current = true
         if (onFolderNavigate == null) window.location.assign(target.href)
-        else onFolderNavigate(target.href)
+        else await onFolderNavigate(target.href, controller.signal)
       } catch (error) {
         if (folderSwitchOperationRef.current?.id !== id) return
         allowFolderNavigationRef.current = false
@@ -255,7 +213,6 @@ export function useFolderSwitch({
             // Startup diagnostics are optional and never block recovery.
           }
         }
-        document.title = previousTitle
         const detail = error instanceof Error ? error.message : String(error)
         const message = `Could not open ${folderDisplayName(path)}: ${detail}`
         if (!returnHome) {

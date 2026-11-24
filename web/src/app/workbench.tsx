@@ -50,7 +50,7 @@ import { relocateDraft } from '../features/conversations/draft-location'
 import { Thread } from '../features/conversations/thread'
 import { GlobalToastHost } from './connection-status'
 import { LoadingScreen, folderDisplayName } from './loading-screen'
-import { LoadingIndicator } from '../components/ui/loading'
+import { LoadingIndicator, loadingOverlayClass } from '../components/ui/loading'
 import {
   markDestinationStartup,
   useFolderSwitch,
@@ -249,7 +249,7 @@ type WorkbenchProps = {
   folderURL?: string
   searchRequest?: number
   focusOnReady?: boolean
-  onFolderNavigate?: (href: string) => void
+  onFolderNavigate?: (href: string, signal?: AbortSignal) => Promise<void>
   onNavigationGuardChange?: (guard: (() => boolean) | null) => void
 }
 
@@ -905,6 +905,18 @@ export function Workbench({
     handleViewerReady()
   }, [handleViewerReady])
 
+  const [markdownRender, setMarkdownRender] = useState<{
+    path: string
+    value: string | null
+    failed: boolean
+  } | null>(null)
+  if (markdownRender != null && markdownRender.path !== markdownPath) setMarkdownRender(null)
+  const onMarkdownRendered = useCallback((path: string, value: string | null, failed: boolean) => {
+    setMarkdownRender({ path, value, failed })
+  }, [])
+  const previewVisible =
+    previewMode !== 'editor' && (markdownPath == null || markdownRender?.path === markdownPath)
+  const visibleMode = previewVisible ? previewMode : 'editor'
   const comparisonPending = target?.request?.scope === 'compare' && repository.compareLoading
   const comparisonError = target?.request?.scope === 'compare' ? repository.compareError : null
   const surfaceState = comparisonPending
@@ -921,7 +933,7 @@ export function Workbench({
     if (
       !viewerAvailable ||
       reviewData.items.length === 0 ||
-      previewMode === 'editor' ||
+      visibleMode === 'editor' ||
       previewFilePath == null
     )
       return
@@ -952,7 +964,7 @@ export function Workbench({
       resizeObserver.observe(header)
       resizeObserver.observe(viewport)
       viewport.addEventListener('scroll', update)
-      if (previewMode === 'preview') {
+      if (visibleMode === 'preview') {
         const hideEditor = () => {
           for (const pre of shadowRoot.querySelectorAll<HTMLElement>('pre')) {
             pre.inert = true
@@ -975,7 +987,7 @@ export function Workbench({
         pre.removeAttribute('aria-hidden')
       }
     }
-  }, [viewerAvailable, reviewData, previewMode, previewFilePath])
+  }, [viewerAvailable, reviewData, visibleMode, previewFilePath])
 
   useEffect(() => {
     if (!viewerAvailable || imageDiff == null || selectedImageRequest == null) return
@@ -1153,7 +1165,7 @@ export function Workbench({
         .openFolder(repository.snapshot.root)
         .then((result) => {
           const target = resolveFolderHref(result.href, folderURL).href
-          if (onFolderNavigate != null) onFolderNavigate(target)
+          if (onFolderNavigate != null) return onFolderNavigate(target)
           else window.location.assign(target)
         })
         .catch((error: unknown) => {
@@ -1666,18 +1678,16 @@ export function Workbench({
   const untitledSaveBudget =
     pendingUntitledSaveAs == null ? undefined : repository.draftMaxBytes(pendingUntitledSaveAs)
   const startupLoading = repository.snapshot == null && repository.error == null
-  const loadingPath =
-    folderSwitchTransition?.path ??
-    (startupLoading
-      ? decodeURIComponent(window.location.pathname.split('/').filter(Boolean).at(-1) ?? 'folder')
-      : null)
+  const loadingPath = startupLoading
+    ? decodeURIComponent(window.location.pathname.split('/').filter(Boolean).at(-1) ?? 'folder')
+    : null
 
   return (
     <>
       <div
-        aria-hidden={loadingPath != null || undefined}
+        aria-hidden={startupLoading || folderSwitchTransition != null || undefined}
         className="contents"
-        inert={loadingPath != null || undefined}
+        inert={startupLoading || folderSwitchTransition != null || undefined}
       >
         <ReviewGrid containerRef={reviewRootRef} sidebarVisible={sidebarVisible}>
           {!homeOpen && (
@@ -1841,16 +1851,30 @@ export function Workbench({
                     className={cn(
                       'relative h-full min-h-0',
                       previewPath != null && 'markdown-file-view',
-                      previewPath != null && previewMode === 'preview' && 'markdown-preview-open',
+                      previewPath != null && visibleMode === 'preview' && 'markdown-preview-open',
                       previewPath != null &&
-                        previewMode === 'split' &&
+                        visibleMode === 'split' &&
                         'grid grid-cols-2 max-[700px]:grid-cols-1 max-[700px]:grid-rows-2',
-                      markdownPath != null && previewMode === 'split' && 'markdown-split-view',
+                      markdownPath != null && visibleMode === 'split' && 'markdown-split-view',
                     )}
                     style={
                       { '--markdown-header-height': `${previewHeaderHeight}px` } as CSSProperties
                     }
                   >
+                    <LoadingIndicator
+                      pending={
+                        markdownPath != null &&
+                        previewMode !== 'editor' &&
+                        (markdownRender == null || markdownRender.value !== previewValue)
+                      }
+                      operation={markdownPath}
+                      settled={
+                        previewMode === 'editor' ||
+                        (markdownRender?.failed === true && markdownRender.value === previewValue)
+                      }
+                      label="Rendering Markdown…"
+                      className={loadingOverlayClass}
+                    />
                     {target != null && renderedTargetKeyRef.current !== target.key && (
                       <LoadingIndicator operation={target.key}>
                         <div
@@ -1906,7 +1930,7 @@ export function Workbench({
                     {target?.filePath != null &&
                       repository.snapshot?.repository === true &&
                       gitnaEditorActions != null &&
-                      (previewPath == null || previewMode !== 'preview') && (
+                      (previewPath == null || visibleMode !== 'preview') && (
                         <ChangeGutter
                           key={repository.snapshot.root}
                           path={target.filePath}
@@ -1924,7 +1948,7 @@ export function Workbench({
                       target?.filePath != null &&
                       repository.snapshot?.repository === true &&
                       gitnaEditorActions != null &&
-                      (previewPath == null || previewMode === 'editor') && (
+                      (previewPath == null || visibleMode === 'editor') && (
                         <Blame
                           key={`${repository.snapshot.root}:${target.filePath}`}
                           path={target.filePath}
@@ -1960,17 +1984,17 @@ export function Workbench({
                         <div
                           className={cn(
                             'flex min-h-0 flex-col bg-background',
-                            previewMode === 'editor' && 'invisible pointer-events-none',
+                            !previewVisible && 'invisible pointer-events-none',
                             previewLayoutMode === 'preview'
                               ? 'absolute inset-x-0 bottom-0 z-10'
                               : cn(
                                   'h-full border-l border-border max-[700px]:border-l-0 max-[700px]:border-t',
-                                  previewMode === 'editor' &&
+                                  !previewVisible &&
                                     'absolute right-0 top-0 w-1/2 max-[700px]:top-auto max-[700px]:bottom-0 max-[700px]:h-1/2 max-[700px]:w-full',
                                 ),
                           )}
-                          aria-hidden={previewMode === 'editor' || undefined}
-                          inert={previewMode === 'editor'}
+                          aria-hidden={!previewVisible || undefined}
+                          inert={!previewVisible}
                           onWheelCapture={() => claimScroll('preview')}
                           onTouchMoveCapture={() => claimScroll('preview')}
                           onKeyDownCapture={(event) => claimScroll('preview', event.key)}
@@ -1989,15 +2013,7 @@ export function Workbench({
                             </div>
                           )}
                           <div className="min-h-0 flex-1">
-                            <Suspense
-                              fallback={
-                                <LoadingIndicator operation={previewPath}>
-                                  <div className="p-4 text-sm" role="status">
-                                    Loading preview…
-                                  </div>
-                                </LoadingIndicator>
-                              }
-                            >
+                            <Suspense fallback={null}>
                               {svgPath != null ? (
                                 <SVGPreview
                                   key={svgPath}
@@ -2007,6 +2023,7 @@ export function Workbench({
                               ) : (
                                 <MarkdownPreview
                                   key={markdownPath}
+                                  onRendered={onMarkdownRendered}
                                   scrollRef={handlePreviewMount}
                                   onScroll={handlePreviewScroll}
                                   onOpenPath={(path) => {
@@ -2136,7 +2153,15 @@ export function Workbench({
           ]}
         />
         {(paletteMounted || commandPaletteOpen) && (
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              <LoadingIndicator
+                pending={commandPaletteOpen}
+                label="Opening command palette…"
+                className={`${loadingOverlayClass.replace('absolute', 'fixed')} z-50`}
+              />
+            }
+          >
             <CommandPalette
               commands={paletteCommands}
               searchCommits={
@@ -2302,12 +2327,17 @@ export function Workbench({
           />
         )}
       </div>
-      {loadingPath != null && (
-        <LoadingScreen
-          path={loadingPath}
-          startup={folderSwitchTransition == null && startupLoading}
-        />
-      )}
+      {loadingPath != null && <LoadingScreen path={loadingPath} />}
+      <LoadingIndicator
+        pending={folderSwitchTransition != null}
+        operation={folderSwitchTransition?.id}
+        label={
+          folderSwitchTransition == null
+            ? undefined
+            : `Opening ${folderDisplayName(folderSwitchTransition.path)}…`
+        }
+        className={loadingOverlayClass.replace('absolute', 'fixed')}
+      />
     </>
   )
 }

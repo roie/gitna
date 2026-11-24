@@ -11,24 +11,30 @@ import { GitnaRepository } from './repository'
 
 const RepositoryContext = createContext<GitnaRepository | null>(null)
 
-export function RepositoryProvider({
-  children,
-  baseURL,
-}: {
-  children: ReactNode
-  baseURL?: string
-}) {
-  const storeRef = useRef<GitnaRepository | null>(null)
-  storeRef.current ??= new GitnaRepository(
+export function createFolderRepository(baseURL?: string) {
+  return new GitnaRepository(
     createApi(baseURL),
     baseURL == null ? undefined : new URL('api/v1/events', baseURL).href,
   )
+}
+
+export function RepositoryProvider({
+  children,
+  baseURL,
+  prepared,
+}: {
+  children: ReactNode
+  baseURL?: string
+  prepared?: GitnaRepository
+}) {
+  const storeRef = useRef<GitnaRepository | null>(null)
+  storeRef.current ??= prepared ?? createFolderRepository(baseURL)
   const repository = storeRef.current
 
   useEffect(() => {
-    void repository.refreshCurrentFolder()
+    if (prepared == null) void repository.refreshCurrentFolder()
     return repository.connectEvents()
-  }, [repository])
+  }, [repository, prepared])
 
   return <RepositoryContext.Provider value={repository}>{children}</RepositoryContext.Provider>
 }

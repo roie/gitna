@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Theme } from '../lib/theme/theme-root'
-import { RepositoryProvider } from '../repository/repository-provider'
+import { createFolderRepository, RepositoryProvider } from '../repository/repository-provider'
 import { isHomePath } from './navigation'
 import { ScrollbarGutterVariables } from './scrollbar-gutter'
 import { WorkerPoolContext } from './worker-pool'
@@ -15,9 +15,10 @@ export function App({
   standalone?: ReactNode
 }) {
   const [searchRequest, setSearchRequest] = useState(0)
-  const [folderURL, setFolderURL] = useState(
-    window.history.state?.gitnaFolderURL ?? window.location.href,
-  )
+  const [{ folderURL, prepared }, setDestination] = useState(() => ({
+    folderURL: (window.history.state?.gitnaFolderURL as string | undefined) ?? window.location.href,
+    prepared: undefined as ReturnType<typeof createFolderRepository> | undefined,
+  }))
   const [homeOpen, setHomeOpen] = useState(isHomePath(window.location.pathname))
   const activeFolderURL = useRef(folderURL)
   const [focusFolderOnReady, setFocusFolderOnReady] = useState(false)
@@ -27,10 +28,15 @@ export function App({
   const registerNavigationGuard = useCallback((guard: (() => boolean) | null) => {
     navigationGuard.current = guard
   }, [])
-  const navigateFolder = useCallback((href: string) => {
+  const navigateFolder = useCallback(async (href: string, signal?: AbortSignal) => {
     const target = new URL(href, window.location.href)
     target.hash = ''
     if (target.origin !== window.location.origin) throw new Error('Invalid folder origin')
+    const source = activeFolderURL.current
+    const prepared = createFolderRepository(target.href)
+    await prepared.refreshCurrentFolder()
+    if (signal?.aborted || source !== activeFolderURL.current) return
+    if (prepared.snapshot == null) throw new Error(prepared.error ?? 'Could not open folder')
     window.history.pushState(
       { gitnaFolderIndex: ++historyIndex.current, gitnaFolderURL: target.href },
       '',
@@ -40,7 +46,7 @@ export function App({
     setHomeOpen(false)
     setFocusFolderOnReady(true)
     setSearchRequest(0)
-    setFolderURL(target.href)
+    setDestination({ folderURL: target.href, prepared })
   }, [])
 
   const navigateHome = useCallback((open: boolean) => {
@@ -101,7 +107,7 @@ export function App({
       setHomeOpen(isHome)
       setFocusFolderOnReady(true)
       setSearchRequest(0)
-      setFolderURL(destination.href)
+      setDestination({ folderURL: destination.href, prepared: undefined })
     }
     const onHashChange = () => {
       if (typeof window.history.state?.gitnaFolderIndex === 'number') return
@@ -141,7 +147,7 @@ export function App({
       <ScrollbarGutterVariables />
       <WorkerPoolContext>
         <Theme>
-          <RepositoryProvider key={folderURL} baseURL={folderURL}>
+          <RepositoryProvider key={folderURL} baseURL={folderURL} prepared={prepared}>
             <Workbench
               homeOpen={homeOpen}
               onHomeNavigate={navigateHome}

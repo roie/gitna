@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent 
 import { useStableCallback } from '@pierre/diffs/react'
 import { useMarkdownTheme } from '../../../lib/theme/markdown-theme'
 import { renderMarkdownPreview, resolveRepositoryPath } from './render-markdown'
-import { useLoadingIndicator } from '../../../components/ui/loading'
 
 export type MarkdownViewMode = 'editor' | 'preview' | 'split'
 
@@ -14,6 +13,7 @@ interface MarkdownPreviewProps {
   onOpenPath: (path: string) => void
   onScroll?: (element: HTMLElement) => void
   scrollRef?: (element: HTMLElement | null) => void
+  onRendered: (path: string, value: string | null, failed: boolean) => void
 }
 
 const MAX_MARKDOWN_BYTES = 512 * 1024
@@ -26,6 +26,7 @@ export function MarkdownPreview({
   onOpenPath,
   onScroll,
   scrollRef,
+  onRendered,
 }: MarkdownPreviewProps) {
   const openPath = useStableCallback(onOpenPath)
   const debouncedValue = useDebouncedValue(value, active)
@@ -41,23 +42,24 @@ export function MarkdownPreview({
   })
   const enabled = active && value != null && !tooLarge && error == null
   useLayoutEffect(() => {
+    if (active && (tooLarge || error != null)) onRendered(path, value, true)
+  }, [active, error, onRendered, path, tooLarge, value])
+  useLayoutEffect(() => {
     if (!enabled || container == null || theme == null) return
     try {
       patchChildren(container, renderMarkdownPreview(debouncedValue, path, theme))
       setRendered({ value: debouncedValue, error: null })
+      onRendered(path, debouncedValue, false)
     } catch (renderError) {
+      onRendered(path, debouncedValue, true)
       container.replaceChildren()
       setRendered({
         value: debouncedValue,
         error: renderError instanceof Error ? renderError.message : String(renderError),
       })
     }
-  }, [enabled, container, debouncedValue, path, theme])
+  }, [enabled, container, debouncedValue, onRendered, path, theme])
   const rendering = rendered.value !== value
-  const loadingVisible = useLoadingIndicator(
-    active && error == null && !tooLarge && rendering && rendered.error == null,
-    value,
-  )
 
   const onClick = (event: MouseEvent<HTMLElement>) => {
     const target = event.target as Element
@@ -87,15 +89,7 @@ export function MarkdownPreview({
       aria-label="Markdown preview"
     >
       {error == null ? (
-        value == null ? (
-          <div
-            className="grid flex-1 place-items-center text-sm text-muted-foreground"
-            role={loadingVisible ? 'status' : undefined}
-            aria-busy="true"
-          >
-            {loadingVisible && 'Loading Markdown…'}
-          </div>
-        ) : tooLarge ? (
+        value == null ? null : tooLarge ? (
           <div className="m-4 rounded border p-4 text-sm" role="alert">
             Markdown preview is limited to 512 KiB. Open the file in the editor to continue working.
           </div>
@@ -114,14 +108,6 @@ export function MarkdownPreview({
                 <div role="alert">Unable to render this Markdown file: {rendered.error}</div>
               )}
               <div ref={setContainer} data-markdown="root" />
-              {loadingVisible && (
-                <div
-                  className="absolute inset-bs-0 inset-e-0 bg-background p-2 text-muted-foreground"
-                  role="status"
-                >
-                  Rendering Markdown…
-                </div>
-              )}
             </div>
           </article>
         )

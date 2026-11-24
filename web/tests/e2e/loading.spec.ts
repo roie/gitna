@@ -1,5 +1,5 @@
-import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import type { Page, Route } from '@playwright/test'
 import { expect, test } from './fixtures.js'
 import { pdfFixture } from './pdf-fixture.js'
@@ -302,31 +302,208 @@ test('workspace search delays its label but renders results immediately after ca
   }
 })
 
-test('Graph refresh delays animation without delaying the refresh itself', async ({
-  page,
-  app,
-}) => {
-  await page.goto(app.url)
-  const button = page.getByRole('button', { name: /^Refresh(?:ing)? Graph$/ })
-  await expect(button).toBeEnabled()
-  const pending = await hold(page, '**/api/v1/graph?*')
-  try {
-    await pause(page)
-    await button.click()
-    const route = await pending.request
-    await page.clock.runFor(199)
-    await expect(button.locator('.animate-spin')).toHaveCount(0)
+async function checkThreshold(page: Page, status: ReturnType<Page['getByRole']>, slow: boolean) {
+  await page.clock.runFor(slow ? 199 : 80)
+  await expect(status).toHaveCount(0)
+  if (slow) {
     await page.clock.runFor(2)
-    await expect(button.locator('.animate-spin')).toHaveCount(1)
-    await route.continue()
-    pending.release()
-    await page.clock.runFor(16)
-    await expect(button).toBeEnabled()
-    await expect(button.locator('.animate-spin')).toHaveCount(0)
-  } finally {
-    pending.release()
+    await expect(status).toBeVisible()
   }
-})
+}
+
+async function checkMinimum(page: Page, status: ReturnType<Page['getByRole']>) {
+  await page.clock.runFor(350)
+  await expect(status).toBeVisible()
+  await page.clock.runFor(50)
+  await expect(status).toHaveCount(0)
+}
+
+for (const speed of ['fast', 'slow'] as const) {
+  const slow = speed === 'slow'
+
+  test(`Graph refresh uses one stable indicator (${speed})`, async ({ page, app }) => {
+    await page.goto(app.url)
+    const button = page.getByRole('button', { name: 'Refresh Graph' })
+    await expect(button).toBeEnabled()
+    const pending = await hold(page, '**/api/v1/graph?*')
+    const status = page.getByText('Loading graph…', { exact: true }).locator('..')
+    try {
+      await pause(page)
+      const box = await button.boundingBox()
+      await button.click()
+      const route = await pending.request
+      await checkThreshold(page, status, slow)
+      expect(await button.boundingBox()).toEqual(box)
+      await expect(page.getByText('Loading more commits…', { exact: true })).toHaveCount(0)
+      await route.continue()
+      pending.release()
+      await expect(button).toBeEnabled()
+      if (slow) await checkMinimum(page, status)
+      else await expect(status).toHaveCount(0)
+    } finally {
+      pending.release()
+    }
+  })
+
+  test(`folder switch retains the workbench through the destination snapshot (${speed})`, async ({ page, app }) => {
+    const folder = join(dirname(app.repo), 'destination')
+    mkdirSync(folder)
+    await page.goto(app.url)
+    const input = page.getByRole('combobox', { name: 'Folder path' })
+    await expect(input).toHaveValue(app.repo)
+    await input.fill(folder)
+    const pending = await hold(page, '**/api/v1/snapshot')
+    const status = page.getByText('Opening destination…', { exact: true })
+    const review = page.locator('[aria-label="Review"]')
+    try {
+      await pause(page)
+      const box = await review.boundingBox()
+      await input.press('Enter')
+      const route = await pending.request
+      await checkThreshold(page, status, slow)
+      expect(await review.boundingBox()).toEqual(box)
+      await expect(page.locator('[data-folder-loading]')).toHaveCount(0)
+      expect(page.url()).toBe(app.url)
+      await route.continue()
+      pending.release()
+      await expect.poll(() => page.url()).not.toBe(app.url)
+      await expect(input).toHaveValue(folder)
+      await expect(status).toHaveCount(0)
+    } finally {
+      pending.release()
+    }
+  })
+
+  test(`first Markdown split waits for rendered content (${speed})`, async ({ page, app }) => {
+    writeFileSync(join(app.repo, 'article.md'), '# Preview ready\n')
+    await page.goto(app.url)
+    await openFile(page, 'article.md')
+    const pending = await hold(page, '**/assets/markdown-preview-*.js')
+    const status = page.getByText('Rendering Markdown…', { exact: true })
+    const editor = page.getByRole('textbox', { name: 'article.md', exact: true })
+    const button = page.getByRole('button', { name: 'Open Markdown preview to the side' })
+    try {
+      const box = await editor.boundingBox()
+      await pause(page)
+      await button.click()
+      const route = await pending.request
+      await checkThreshold(page, status, slow)
+      expect(await editor.boundingBox()).toEqual(box)
+      await expect(page.getByRole('region', { name: 'Markdown preview' })).toHaveCount(0)
+      await route.continue()
+      pending.release()
+      await expect(page.getByRole('heading', { name: 'Preview ready' })).toBeVisible()
+      if (slow) await checkMinimum(page, status)
+      else await expect(status).toHaveCount(0)
+    } finally {
+      pending.release()
+    }
+  })
+
+  test(`standalone PDF covers the chunk and lease with one indicator (${speed})`, async ({ page, app }) => {
+    writeFileSync(join(app.repo, 'pending.pdf'), pdfFixture())
+    const pending = await hold(page, '**/assets/pdf-preview-*.js')
+    const status = page.getByText('Loading PDF…', { exact: true })
+    const pane = page.getByRole('region', { name: 'Media preview' })
+    try {
+      await pause(page)
+      await page.goto(`${app.url}?pdf=pending.pdf`, { waitUntil: 'commit' })
+      const route = await pending.request
+      const box = await pane.boundingBox()
+      await checkThreshold(page, status, slow)
+      expect(await pane.boundingBox()).toEqual(box)
+      await route.continue()
+      pending.release()
+      await expect(page.locator('iframe[title="PDF preview: pending.pdf"]')).toBeVisible()
+      if (slow) await checkMinimum(page, status)
+      else await expect(status).toHaveCount(0)
+    } finally {
+      pending.release()
+    }
+  })
+
+  test(`command palette has in-place chunk feedback (${speed})`, async ({ page, app }) => {
+    await page.goto(app.url)
+    const pending = await hold(page, '**/assets/command-palette-*.js')
+    const status = page.getByText('Opening command palette…', { exact: true })
+    const review = page.getByRole('region', { name: 'Review', exact: true })
+    try {
+      await expect(review).toBeVisible()
+      await pause(page)
+      const box = await review.boundingBox()
+      await page.getByRole('button', { name: 'Open command palette' }).click()
+      const route = await pending.request
+      await checkThreshold(page, status, slow)
+      expect(await review.boundingBox()).toEqual(box)
+      await route.continue()
+      pending.release()
+      await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible()
+      await expect(status).toHaveCount(0)
+    } finally {
+      pending.release()
+    }
+  })
+
+  test(`Conversations only shows empty after a successful list (${speed})`, async ({ page, app }) => {
+    await page.goto(app.url)
+    await page.getByRole('button', { name: 'Display settings' }).click()
+    const pending = await hold(page, '**/api/v1/conversations?*')
+    const status = page.getByText('Loading conversations…', { exact: true })
+    const empty = page.getByText('No open conversations', { exact: true })
+    const pane = page.locator('[data-pane=conversations]')
+    try {
+      await pause(page)
+      await page.getByRole('switch', { name: 'Conversations' }).click()
+      await page.keyboard.press('Escape')
+      const header = pane.locator('[data-section=conversations]')
+      if (await header.getAttribute('aria-expanded') !== 'true') await header.click()
+      const route = await pending.request
+      const box = await pane.boundingBox()
+      await checkThreshold(page, status, slow)
+      expect(await pane.boundingBox()).toEqual(box)
+      await expect(empty).toHaveCount(0)
+      await route.continue()
+      pending.release()
+      await expect(empty).toBeVisible()
+      if (slow) await checkMinimum(page, status)
+      else await expect(status).toHaveCount(0)
+    } finally {
+      pending.release()
+    }
+  })
+
+  test(`inline blame delays feedback and preserves the editor (${speed})`, async ({ page, app }) => {
+    await page.goto(app.url)
+    const toggle = page.getByRole('switch', { name: 'Inline blame' })
+    const settings = page.getByRole('button', { name: 'Display settings' })
+    await settings.click()
+    if (await toggle.getAttribute('aria-checked') === 'true') await toggle.click()
+    await page.keyboard.press('Escape')
+    await openFile(page, 'main.txt')
+    await settings.click()
+    const pending = await hold(page, '**/api/v1/worktree/blame?*')
+    const status = page.getByText('Loading blame…', { exact: true })
+    const editor = page.getByRole('textbox', { name: 'main.txt', exact: true })
+    try {
+      await pause(page)
+      await toggle.click()
+      await page.keyboard.press('Escape')
+      await editor.focus()
+      await page.keyboard.press('Control+Home')
+      const route = await pending.request
+      const box = await editor.boundingBox()
+      await checkThreshold(page, status, slow)
+      expect(await editor.boundingBox()).toEqual(box)
+      await route.continue()
+      pending.release()
+      await expect(page.getByRole('button', { name: /Open commit .*main change/ })).toBeVisible()
+      if (slow) await checkMinimum(page, status)
+      else await expect(status).toHaveCount(0)
+    } finally {
+      pending.release()
+    }
+  })
+}
 
 test('Markdown preview keeps rendered content mounted during pending revisions', async ({
   page,

@@ -151,7 +151,6 @@ export function Graph({
   const virtualItems = virtualizer.getVirtualItems()
   const graphCount = repository.graphTotal == null ? null : `${repository.graphTotal}`
   const graphRefreshing = repository.graphLoading || repository.graphCountLoading
-  const graphRefreshVisible = useLoadingIndicator(graphRefreshing)
   const graphSetSize =
     repository.graphTotal ?? (repository.graphHasMore ? -1 : repository.graphRows.length)
   const armContinuation = useCallback(() => {
@@ -317,18 +316,22 @@ export function Graph({
               type="button"
               variant="ghost"
               size="icon-only"
-              aria-label={graphRefreshing ? 'Refreshing Graph' : 'Refresh Graph'}
-              title={graphRefreshing ? 'Refreshing Graph' : 'Refresh Graph'}
-              className={CHROME_ICON_BUTTON_CLASS}
+              aria-label="Refresh Graph"
+              title="Refresh Graph"
+              className={cn(CHROME_ICON_BUTTON_CLASS, 'relative')}
               disabled={graphRefreshing}
               onClick={() => void repository.refreshGraph()}
             >
-              <IconRefresh
-                className={cn(
-                  'size-4 motion-reduce:animate-none md:size-3',
-                  graphRefreshVisible && 'animate-spin',
-                )}
-              />
+              <IconRefresh className="size-4 md:size-3" />
+              <LoadingIndicator pending={graphRefreshing} settled={repository.graphError != null}>
+                <span
+                  role="status"
+                  className="absolute inset-0 grid place-items-center bg-background"
+                >
+                  <IconRefresh className="size-4 animate-spin motion-reduce:animate-none md:size-3" />
+                  <span className="sr-only">Loading graph…</span>
+                </span>
+              </LoadingIndicator>
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -445,13 +448,6 @@ export function Graph({
                 )
               })}
             </div>
-            {repository.graphLoading && repository.graphRows.length > 0 && (
-              <LoadingIndicator>
-                <p role="status" className="px-2 py-2 text-xs text-muted-foreground">
-                  Loading more commits…
-                </p>
-              </LoadingIndicator>
-            )}
             {repository.connectionState === 'connected' && repository.graphError != null && (
               <div className="space-y-1 px-2 py-2">
                 <p role="alert" className="text-xs text-destructive">
