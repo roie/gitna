@@ -1,4 +1,8 @@
-import { Loading, useFolderOpenDeadline, useLoadingIndicatorVisibility } from '../../components/ui/loading'
+import {
+  Loading,
+  useFolderOpenDeadline,
+  useLoadingIndicatorVisibility,
+} from '../../components/ui/loading'
 import { Status } from '@/components/ui/status'
 import { filterFileTreeSource } from '../../lib/tree-source'
 import { EntryDialog } from './entry-dialog'
@@ -579,13 +583,17 @@ export function Explorer({
   const [showIgnoredFiles, setShowIgnoredFiles] = useState(true)
   const [repositoryEntryDialog, setRepositoryEntryDialog] = useState<RepositoryEntryDialog>(null)
   const [refreshingExplorer, setRefreshingExplorer] = useState(false)
-  const initialDeadline = useFolderOpenDeadline(!repository.repositoryFilesLoaded && !refreshingExplorer)
+  const initialDeadline = useFolderOpenDeadline(
+    !repository.repositoryFilesLoaded && !refreshingExplorer,
+  )
   const connectionHealthy = repository.connectionState === 'connected'
   const staged = snapshot?.staged ?? []
   const unstaged = snapshot?.unstaged ?? []
   const repositoryRefreshing =
     refreshingExplorer || repository.repositoryFilesLoading || repository.repositoryFileCountLoading
-  const repositoryRefreshVisible = useLoadingIndicatorVisibility(repositoryRefreshing && (refreshingExplorer || repository.repositoryFilesLoaded))
+  const repositoryRefreshVisible = useLoadingIndicatorVisibility(
+    repositoryRefreshing && (refreshingExplorer || repository.repositoryFilesLoaded),
+  )
   const refreshExplorer = async () => {
     if (repositoryRefreshing) return
     setRefreshingExplorer(true)

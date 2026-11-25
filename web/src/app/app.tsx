@@ -39,30 +39,33 @@ export function App({
   const registerNavigationGuard = useCallback((guard: (() => boolean) | null) => {
     navigationGuard.current = guard
   }, [])
-  const navigateFolder = useCallback(async (href: string, folderPath: string, signal?: AbortSignal) => {
-    const target = new URL(href, window.location.href)
-    target.hash = ''
-    if (target.origin !== window.location.origin) throw new Error('Invalid folder origin')
-    if (signal?.aborted) return
-    const openedAt = performance.now()
-    window.history.pushState(
-      {
-        gitnaFolderIndex: ++historyIndex.current,
-        gitnaFolderURL: target.href,
-        gitnaFolderPath: folderPath,
-      },
-      '',
-      target.href,
-    )
-    historyHref.current = target.href
-    activeFolderURL.current = target.href
-    setHomeOpen(false)
-    setFocusFolderOnReady(true)
-    setSearchRequest(0)
-    const prepared = createFolderRepository(target.href)
-    void prepared.refreshCurrentFolder()
-    setDestination({ folderURL: target.href, folderPath, openedAt, prepared })
-  }, [])
+  const navigateFolder = useCallback(
+    async (href: string, folderPath: string, signal?: AbortSignal) => {
+      const target = new URL(href, window.location.href)
+      target.hash = ''
+      if (target.origin !== window.location.origin) throw new Error('Invalid folder origin')
+      if (signal?.aborted) return
+      const openedAt = performance.now()
+      window.history.pushState(
+        {
+          gitnaFolderIndex: ++historyIndex.current,
+          gitnaFolderURL: target.href,
+          gitnaFolderPath: folderPath,
+        },
+        '',
+        target.href,
+      )
+      historyHref.current = target.href
+      activeFolderURL.current = target.href
+      setHomeOpen(false)
+      setFocusFolderOnReady(true)
+      setSearchRequest(0)
+      const prepared = createFolderRepository(target.href)
+      void prepared.refreshCurrentFolder()
+      setDestination({ folderURL: target.href, folderPath, openedAt, prepared })
+    },
+    [],
+  )
 
   const navigateHome = useCallback((open: boolean) => {
     cancelFolderSwitch.current?.()

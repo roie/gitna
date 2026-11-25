@@ -5,7 +5,7 @@ import { Status } from '@/components/ui/status'
 let previewModule: typeof import('./pdf-preview') | undefined
 
 export async function loadPDFPreview() {
-  return previewModule ??= await import('./pdf-preview')
+  return (previewModule ??= await import('./pdf-preview'))
 }
 
 export function DeferredPDFPreview({
@@ -19,10 +19,13 @@ export function DeferredPDFPreview({
 }) {
   const [preview, setPreview] = useState(previewModule)
   const [result, setResult] = useState<boolean | null>(null)
-  const finish = useCallback((failed: boolean) => {
-    setResult(failed)
-    onReady?.()
-  }, [onReady])
+  const finish = useCallback(
+    (failed: boolean) => {
+      setResult(failed)
+      onReady?.()
+    },
+    [onReady],
+  )
   useEffect(() => {
     if (previewModule != null) setPreview(previewModule)
     else void loadPDFPreview().then(setPreview, () => finish(true))

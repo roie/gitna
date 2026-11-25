@@ -110,9 +110,7 @@ export function Thread({
             pending: true,
             text: '',
             message: null,
-            after: (
-              <Loading label="Waiting" className="m-0 text-xs text-muted-foreground" />
-            ),
+            after: <Loading label="Waiting" className="m-0 text-xs text-muted-foreground" />,
           })),
           ...latestRuns(conversation.runs ?? [], message.id)
             .filter((run) => run.state !== 'completed' && run.state !== 'running')

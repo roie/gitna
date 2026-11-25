@@ -50,10 +50,13 @@ function renderFolderLoadingDocument(newTab: Window, path: string, colorMode: Co
   const document = newTab.document
   document.documentElement.lang = 'en'
   document.documentElement.dataset.colorMode = colorMode
-  const dark = colorMode === 'dark' ||
+  const dark =
+    colorMode === 'dark' ||
     (colorMode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
   const filename = dark ? 'gitna-logo-dark.png' : 'gitna-logo-light.png'
-  const source = Array.from(window.document.images).find((image) => image.src.endsWith(`/${filename}`))
+  const source = Array.from(window.document.images).find((image) =>
+    image.src.endsWith(`/${filename}`),
+  )
   const canvas = window.document.createElement('canvas')
   let logoURL = new URL(filename, window.location.href).href
   if (source?.complete && source.naturalWidth > 0) {

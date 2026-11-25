@@ -102,7 +102,7 @@ const FindInFiles = lazy(() =>
 let markdownModule: typeof import('../features/viewer/preview/markdown-preview') | undefined
 
 async function loadMarkdownPreview() {
-  return markdownModule ??= await import('../features/viewer/preview/markdown-preview')
+  return (markdownModule ??= await import('../features/viewer/preview/markdown-preview'))
 }
 
 const LazyMarkdownPreview = lazy(() =>
@@ -1725,7 +1725,8 @@ export function Workbench({
   const untitledSaveBudget =
     pendingUntitledSaveAs == null ? undefined : repository.draftMaxBytes(pendingUntitledSaveAs)
   const [retryingFolder, setRetryingFolder] = useState(false)
-  const deadline = retryingFolder || openedAt == null ? undefined : openedAt + FOLDER_OPEN_LOADING_DELAY_MS
+  const deadline =
+    retryingFolder || openedAt == null ? undefined : openedAt + FOLDER_OPEN_LOADING_DELAY_MS
   const startupLoading = openedAt == null && repository.snapshot == null && repository.error == null
   const snapshotAt = repository.firstSnapshotAt
   const paneDeadline =
@@ -1737,13 +1738,15 @@ export function Workbench({
     if (!readyToPreload || typeof window.requestIdleCallback !== 'function') return
     let cancelled = false
     let idle = window.requestIdleCallback(() => {
-      void loadMarkdownPreview().catch(() => {}).then(() => {
-        if (!cancelled) {
-          idle = window.requestIdleCallback(() => {
-            void loadPDFPreview().catch(() => {})
-          })
-        }
-      })
+      void loadMarkdownPreview()
+        .catch(() => {})
+        .then(() => {
+          if (!cancelled) {
+            idle = window.requestIdleCallback(() => {
+              void loadPDFPreview().catch(() => {})
+            })
+          }
+        })
     })
     return () => {
       cancelled = true
@@ -1761,8 +1764,12 @@ export function Workbench({
         aria-hidden={startupLoading || undefined}
         className="contents"
         inert={startupLoading || undefined}
-        onPointerDownCapture={() => { destinationInteracted.current = true }}
-        onKeyDownCapture={() => { destinationInteracted.current = true }}
+        onPointerDownCapture={() => {
+          destinationInteracted.current = true
+        }}
+        onKeyDownCapture={() => {
+          destinationInteracted.current = true
+        }}
       >
         <ReviewGrid containerRef={reviewRootRef} sidebarVisible={sidebarVisible}>
           {!homeOpen && (
@@ -1931,8 +1938,8 @@ export function Workbench({
                       <Status className="h-full" title="Loading repository…" />
                     </Loading>
                   )
-                ) : nativePath != null && reviewData == null ? null : repository.snapshot.repository ===
-                    false && target == null ? (
+                ) : nativePath != null && reviewData == null ? null : repository.snapshot
+                    .repository === false && target == null ? (
                   <FolderEmptyState />
                 ) : surfaceState === 'ready' &&
                   ((scopeKnownEmpty && !draftOpen) ||
@@ -2423,7 +2430,9 @@ export function Workbench({
       </div>
       {startupLoading && (
         <Opening
-          path={decodeURIComponent(window.location.pathname.split('/').filter(Boolean).at(-1) ?? 'folder')}
+          path={decodeURIComponent(
+            window.location.pathname.split('/').filter(Boolean).at(-1) ?? 'folder',
+          )}
         />
       )}
     </FolderOpenDeadline.Provider>

@@ -5,7 +5,15 @@ export function folderDisplayName(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path
 }
 
-export function Opening({ path, startedAt = 0, logoURL }: { path: string; startedAt?: number; logoURL?: string }) {
+export function Opening({
+  path,
+  startedAt = 0,
+  logoURL,
+}: {
+  path: string
+  startedAt?: number
+  logoURL?: string
+}) {
   const name = folderDisplayName(path)
   return (
     <Loading operation={path} startedAt={startedAt}>
@@ -17,7 +25,11 @@ export function Opening({ path, startedAt = 0, logoURL }: { path: string; starte
       >
         <div className="flex min-w-0 max-w-full flex-col items-center text-center">
           <div className="flex items-center gap-2.5 text-base font-semibold">
-            {logoURL == null ? <GitnaLogo className="size-10" /> : <img src={logoURL} alt="" width={40} height={40} />}
+            {logoURL == null ? (
+              <GitnaLogo className="size-10" />
+            ) : (
+              <img src={logoURL} alt="" width={40} height={40} />
+            )}
             <span>Gitna</span>
           </div>
           <h1

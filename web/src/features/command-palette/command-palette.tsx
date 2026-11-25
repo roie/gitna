@@ -542,7 +542,11 @@ export function CommandPalette({
                 className="size-3.5 animate-spin motion-reduce:animate-none"
               />
               <span className="sr-only">
-                {commitMode ? 'Searching commits' : searching ? 'Searching files' : 'Scanning folder'}
+                {commitMode
+                  ? 'Searching commits'
+                  : searching
+                    ? 'Searching files'
+                    : 'Scanning folder'}
               </span>
             </span>
           </Loading>

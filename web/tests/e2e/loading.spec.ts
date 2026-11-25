@@ -176,7 +176,8 @@ test('Stage cannot submit while the destination snapshot is pending', async ({ p
   const stage = page.getByRole('button', { name: 'Stage file modified.txt', exact: true })
   const stagedRequests: string[] = []
   page.on('request', (request) => {
-    if (new URL(request.url()).searchParams.get('op') === 'stage') stagedRequests.push(request.url())
+    if (new URL(request.url()).searchParams.get('op') === 'stage')
+      stagedRequests.push(request.url())
   })
   try {
     await input.fill(app.repo)
@@ -188,13 +189,18 @@ test('Stage cannot submit while the destination snapshot is pending', async ({ p
     await route.continue()
     snapshot.release()
     await stage.click()
-    await expect.poll(() => stagedRequests).toEqual([new URL('api/v1/operations?op=stage', app.url).href])
+    await expect
+      .poll(() => stagedRequests)
+      .toEqual([new URL('api/v1/operations?op=stage', app.url).href])
   } finally {
     snapshot.release()
   }
 })
 
-test('validation locks editing and mutations but Back to Home cancels the switch', async ({ page, app }) => {
+test('validation locks editing and mutations but Back to Home cancels the switch', async ({
+  page,
+  app,
+}) => {
   const dest = join(dirname(app.repo), 'validation-destination')
   mkdirSync(dest)
   await page.goto(app.url)
@@ -206,7 +212,8 @@ test('validation locks editing and mutations but Back to Home cancels the switch
   const pending = await hold(page, '**/api/v1/folder', 'POST')
   const mutations: string[] = []
   page.on('request', (request) => {
-    if (request.method() === 'POST' && request.url().endsWith('/api/v1/operations')) mutations.push(request.url())
+    if (request.method() === 'POST' && request.url().endsWith('/api/v1/operations'))
+      mutations.push(request.url())
   })
   try {
     const input = page.getByRole('combobox', { name: 'Folder path' })
@@ -214,16 +221,24 @@ test('validation locks editing and mutations but Back to Home cancels the switch
     await input.press('Enter')
     const request = await pending.request
     expect(page.url()).not.toBe(home)
-    const lockedEditor = page.getByRole('textbox', { name: 'modified.txt', exact: true, includeHidden: true })
-    await expect.poll(() => lockedEditor.evaluate((element) => {
-      let current: Element | null = element
-      while (current != null) {
-        if (current.closest('[inert]') != null) return true
-        const root = current.getRootNode()
-        current = root instanceof ShadowRoot ? root.host : null
-      }
-      return false
-    })).toBe(true)
+    const lockedEditor = page.getByRole('textbox', {
+      name: 'modified.txt',
+      exact: true,
+      includeHidden: true,
+    })
+    await expect
+      .poll(() =>
+        lockedEditor.evaluate((element) => {
+          let current: Element | null = element
+          while (current != null) {
+            if (current.closest('[inert]') != null) return true
+            const root = current.getRootNode()
+            current = root instanceof ShadowRoot ? root.host : null
+          }
+          return false
+        }),
+      )
+      .toBe(true)
     await page.keyboard.insertText('must not enter editor')
     await page.keyboard.press('Control+s')
     expect(mutations).toEqual([])
@@ -241,7 +256,10 @@ test('validation locks editing and mutations but Back to Home cancels the switch
   }
 })
 
-test('typing in destination chrome before snapshot prevents focus stealing', async ({ page, app }) => {
+test('typing in destination chrome before snapshot prevents focus stealing', async ({
+  page,
+  app,
+}) => {
   const dest = join(dirname(app.repo), 'focus-before-snapshot')
   mkdirSync(dest)
   await page.goto(app.url)
@@ -266,7 +284,10 @@ test('typing in destination chrome before snapshot prevents focus stealing', asy
   }
 })
 
-test('three rapid switches accept only the newest folder and ignore the old refresh', async ({ page, app }) => {
+test('three rapid switches accept only the newest folder and ignore the old refresh', async ({
+  page,
+  app,
+}) => {
   const folders = ['rapid-a', 'rapid-b', 'rapid-c'].map((name) => join(dirname(app.repo), name))
   for (const folder of folders) {
     mkdirSync(folder)
@@ -278,7 +299,9 @@ test('three rapid switches accept only the newest folder and ignore the old refr
   const graph = await hold(page, '**/api/v1/graph?*')
   const validations = new Map<string, Route>()
   let releaseValidation!: () => void
-  const waiting = new Promise<void>((resolve) => { releaseValidation = resolve })
+  const waiting = new Promise<void>((resolve) => {
+    releaseValidation = resolve
+  })
   await page.route('**/api/v1/folder', async (route) => {
     if (route.request().method() !== 'POST') return route.continue()
     validations.set(route.request().postDataJSON().path, route)
@@ -289,9 +312,12 @@ test('three rapid switches accept only the newest folder and ignore the old refr
     const oldGraph = await graph.request
     await pause(page)
     const input = page.getByRole('combobox', { name: 'Folder path' })
-    const requests = folders.map((folder) => page.waitForRequest((request) =>
-      request.url().endsWith('/api/v1/folder') && request.postDataJSON()?.path === folder,
-    ))
+    const requests = folders.map((folder) =>
+      page.waitForRequest(
+        (request) =>
+          request.url().endsWith('/api/v1/folder') && request.postDataJSON()?.path === folder,
+      ),
+    )
     for (const [index, folder] of folders.entries()) {
       await input.fill(folder)
       await input.press('Enter')
@@ -303,8 +329,14 @@ test('three rapid switches accept only the newest folder and ignore the old refr
     await validations.get(newest)!.continue()
     await expect(page).toHaveURL(/rapid-c\/$/)
     await expect(input).toHaveValue(newest)
-    await validations.get(folders[0]!)!.continue().catch(() => undefined)
-    await validations.get(folders[1]!)!.continue().catch(() => undefined)
+    await validations
+      .get(folders[0]!)!
+      .continue()
+      .catch(() => undefined)
+    await validations
+      .get(folders[1]!)!
+      .continue()
+      .catch(() => undefined)
     await oldGraph.continue().catch(() => undefined)
     graph.release()
     await expect(page).toHaveTitle('rapid-c - Gitna')
@@ -312,7 +344,9 @@ test('three rapid switches accept only the newest folder and ignore the old refr
     if ((await explorer.getAttribute('aria-expanded')) === 'false') await explorer.click()
     await page.clock.runFor(100)
     await expect(page.getByRole('treeitem', { name: 'c-only.txt' })).toBeVisible()
-    await expect(page.getByRole('treeitem', { name: /[ab]-only\.txt|modified\.txt/ })).toHaveCount(0)
+    await expect(page.getByRole('treeitem', { name: /[ab]-only\.txt|modified\.txt/ })).toHaveCount(
+      0,
+    )
   } finally {
     graph.release()
     releaseValidation()

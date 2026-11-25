@@ -151,12 +151,7 @@ export function PDFPreview({
         />
       </Loading>
       {error != null ? (
-        <Status
-          title="Couldn’t load the PDF preview"
-          message={error}
-          error
-          className="flex-1"
-        />
+        <Status title="Couldn’t load the PDF preview" message={error} error className="flex-1" />
       ) : url == null ? (
         <div className="flex min-h-0 flex-1" />
       ) : (
