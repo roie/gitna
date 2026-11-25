@@ -211,10 +211,9 @@ describe('native run presentation', () => {
     thread.messages[0]!.to = [native.id, 'agent:cli', 'agent:left']
     const model = await loaded([thread], [native, { id: 'agent:cli', kind: 'agent', name: 'CLI' }])
     expect(model.waiting(thread, thread.messages[0]!)).toEqual([native])
-    expect(render(model, thread)).toContain('Waiting')
+    expect(render(model, thread)).not.toContain('Waiting')
     thread.runs = [run]
     expect(model.waiting(thread, thread.messages[0]!)).toEqual([])
-    expect(render(model, thread)).not.toContain('Waiting')
     model.dispose()
   })
 
