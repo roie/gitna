@@ -28,6 +28,7 @@ export function App({
   const [focusFolderOnReady, setFocusFolderOnReady] = useState(false)
   const navigationGuard = useRef<(() => boolean) | null>(null)
   const historyIndex = useRef<number>(window.history.state?.gitnaFolderIndex ?? 0)
+  const historyHref = useRef(window.location.href)
   const restoringHistory = useRef(false)
   const registerNavigationGuard = useCallback((guard: (() => boolean) | null) => {
     navigationGuard.current = guard
@@ -46,6 +47,7 @@ export function App({
       '',
       target.href,
     )
+    historyHref.current = target.href
     activeFolderURL.current = target.href
     setHomeOpen(false)
     setFocusFolderOnReady(true)
@@ -70,6 +72,7 @@ export function App({
       '',
       target,
     )
+    historyHref.current = target
     setHomeOpen(open)
   }, [])
 
@@ -83,16 +86,21 @@ export function App({
       '',
     )
     const onPopState = (event: PopStateEvent) => {
+      const nextIndex: unknown = event.state?.gitnaFolderIndex
       if (restoringHistory.current) {
-        restoringHistory.current = false
+        if (nextIndex === historyIndex.current && window.location.href === historyHref.current) {
+          restoringHistory.current = false
+        } else if (typeof nextIndex === 'number' && nextIndex !== historyIndex.current) {
+          window.history.go(historyIndex.current - nextIndex)
+        }
         return
       }
-      const nextIndex: unknown = event.state?.gitnaFolderIndex
       const isHome = isHomePath(window.location.pathname)
       const destination = new URL(event.state?.gitnaFolderURL ?? window.location.href)
       const current = new URL(activeFolderURL.current)
       if (destination.pathname === current.pathname && destination.search === current.search) {
         if (typeof nextIndex === 'number') historyIndex.current = nextIndex
+        historyHref.current = window.location.href
         setHomeOpen(isHome)
         return
       }
@@ -106,6 +114,7 @@ export function App({
         return
       }
       historyIndex.current = nextIndex
+      historyHref.current = window.location.href
       destination.hash = ''
       activeFolderURL.current = destination.href
       setHomeOpen(isHome)
@@ -114,7 +123,9 @@ export function App({
       setDestination({ folderURL: destination.href, prepared: undefined })
     }
     const onHashChange = () => {
-      if (typeof window.history.state?.gitnaFolderIndex === 'number') return
+      if (restoringHistory.current || typeof window.history.state?.gitnaFolderIndex === 'number') {
+        return
+      }
       window.history.replaceState(
         { ...window.history.state, gitnaFolderIndex: ++historyIndex.current },
         '',

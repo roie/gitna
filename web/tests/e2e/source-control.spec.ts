@@ -1209,6 +1209,13 @@ test('folder switches and browser history reuse the document and workers without
   await expect(page).toHaveURL(destinationURL)
   await expect(editor).toContainText('unsaved destination draft')
   expect(await lifetime()).toEqual(editingLifetime)
+  await page.evaluate(() => {
+    const go = window.history.go.bind(window.history)
+    window.history.go = (delta?: number) => {
+      window.history.go = go
+      go((delta ?? 0) + 1)
+    }
+  })
   const dialog = page.waitForEvent('dialog')
   const goingBack = page.goBack()
   await (await dialog).dismiss()
@@ -1224,6 +1231,28 @@ test('folder switches and browser history reuse the document and workers without
   await leaving
   await expect(page).toHaveTitle(`${basename(app.repo)} - Gitna`)
   expect(await lifetime()).toEqual(editingLifetime)
+
+  await page.getByRole('button', { name: 'Open command palette' }).click()
+  await page.getByRole('combobox', { name: 'Search files and commands' }).fill('main.txt')
+  await page.getByRole('option').filter({ hasText: 'main.txt' }).first().click()
+  const sourceEditor = page.getByRole('textbox', { name: 'main.txt', exact: true })
+  await sourceEditor.press('Control+End')
+  await page.keyboard.type('unsaved source draft')
+  await expect(sourceEditor).toContainText('unsaved source draft')
+  const forwardCancel = page.waitForEvent('dialog')
+  const goingForward = page.goForward()
+  await (await forwardCancel).dismiss()
+  await goingForward
+  await expect(page).toHaveURL(app.url)
+  await expect(sourceEditor).toContainText('unsaved source draft')
+
+  const forwardAccept = page.waitForEvent('dialog')
+  const acceptingForward = page.goForward()
+  await (await forwardAccept).accept()
+  await acceptingForward
+  await expect(page).toHaveURL(destinationURL)
+  await expect(page).toHaveTitle('persistent-folder - Gitna')
+  await expect(sourceEditor).toHaveCount(0)
 })
 
 test('persistent workers render the destination content for identical file paths and generations', async ({
