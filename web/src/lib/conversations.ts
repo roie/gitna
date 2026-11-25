@@ -438,6 +438,9 @@ export class ConversationsModel {
   listPending = true
   listLoaded = false
   error: string | null = null
+  private signature = ''
+  private refreshing: Promise<void> | null = null
+  private refreshAgain = false
 
   constructor(readonly api: ConversationsApi) {}
 
@@ -471,15 +474,47 @@ export class ConversationsModel {
     this.emit()
   }
 
+  /**
+   * Re-reads after a file change. Only conversations on the worktree or index
+   * move with file edits, so any other list is left alone. Reads never overlap:
+   * changes during one read ask for a single follow-up.
+   */
+  refresh(): Promise<void> {
+    if (this.listLoaded && this.all.every(({ anchor }) => anchor.source === 'commit')) {
+      return Promise.resolve()
+    }
+    if (this.refreshing != null) {
+      this.refreshAgain = true
+      return this.refreshing
+    }
+    const run = async () => {
+      do {
+        this.refreshAgain = false
+        await this.load()
+      } while (this.refreshAgain)
+    }
+    const refreshing = run().finally(() => {
+      this.refreshing = null
+    })
+    this.refreshing = refreshing
+    return refreshing
+  }
+
   async load(): Promise<void> {
     this.controller?.abort()
     const controller = new AbortController()
     this.controller = controller
-    this.listPending = true
-    this.emit()
+    const quiet = this.listLoaded
+    if (!quiet) {
+      this.listPending = true
+      this.emit()
+    }
     try {
       const list = await this.api.list('', controller.signal)
       if (controller.signal.aborted) return
+      const signature = JSON.stringify(list)
+      if (quiet && signature === this.signature && this.error == null) return
+      this.signature = signature
       const visible = list.conversations.filter(
         (conversation) => conversation.location?.status !== 'missing',
       )
@@ -520,7 +555,7 @@ export class ConversationsModel {
         )
       }
     } catch (error) {
-      if (controller.signal.aborted) return
+      if (controller.signal.aborted || quiet) return
       this.error = error instanceof Error ? error.message : String(error)
     }
     this.listPending = false

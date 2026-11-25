@@ -459,3 +459,72 @@ describe('custom agent name suggestions', () => {
     expect(suggestName(command, known)).toBe(name)
   })
 })
+
+describe('refreshing after file changes', () => {
+  const emits = (model: ConversationsModel) => {
+    const seen: { pending: boolean; rows: readonly Conversation[] }[] = []
+    model.subscribe(() => seen.push({ pending: model.listPending, rows: model.list() }))
+    return seen
+  }
+
+  it('reloads silently and keeps unchanged rows when the data is the same', async () => {
+    const thread = conversation('c', 'a', [[1, human]])
+    const f = fakeApi([[thread], [thread]])
+    const model = new ConversationsModel(f.api)
+    await model.load()
+    const rows = model.list()
+    const seen = emits(model)
+    await model.refresh()
+    expect(f.list).toHaveBeenCalledTimes(2)
+    expect(seen).toEqual([])
+    expect(model.list()).toBe(rows)
+    model.dispose()
+  })
+
+  it('never shows the list as pending after the first load, even when it changed', async () => {
+    const f = fakeApi([
+      [conversation('c', 'a', [[1, human]])],
+      [conversation('d', 'a', [[1, human]])],
+    ])
+    const model = new ConversationsModel(f.api)
+    await model.load()
+    const seen = emits(model)
+    await model.refresh()
+    expect(seen.length).toBeGreaterThan(0)
+    expect(seen.every(({ pending }) => !pending)).toBe(true)
+    expect(model.list().map(({ id }) => id)).toEqual(['d'])
+    model.dispose()
+  })
+
+  it('does not read again when only commit conversations exist', async () => {
+    const thread = conversation('c', 'a', [[1, human]])
+    thread.anchor = { ...thread.anchor, source: 'commit' }
+    const f = fakeApi([[thread]])
+    const model = new ConversationsModel(f.api)
+    await model.load()
+    await model.refresh()
+    expect(f.list).toHaveBeenCalledTimes(1)
+    model.dispose()
+  })
+
+  it('runs one read at a time and one follow-up for a burst of changes', async () => {
+    const thread = conversation('c', 'a', [[1, human]])
+    const f = fakeApi([[thread]])
+    const model = new ConversationsModel(f.api)
+    await model.load()
+    let release!: () => void
+    f.list.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () =>
+            resolve({ participant: human, conversations: [thread], seq: 2, read: {}, agents: [] })
+        }),
+    )
+    const burst = [model.refresh(), model.refresh(), model.refresh()]
+    expect(f.list).toHaveBeenCalledTimes(2)
+    release()
+    await Promise.all(burst)
+    expect(f.list).toHaveBeenCalledTimes(3)
+    model.dispose()
+  })
+})

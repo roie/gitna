@@ -1079,7 +1079,7 @@ export function Workbench({
   const connected = repository.connectionState === 'connected'
   useEffect(() => {
     // File edits move code under existing threads, so relocate them.
-    if (conversationsModel != null && connected) void conversationsModel.load()
+    if (conversationsModel != null && connected) void conversationsModel.refresh()
   }, [conversationsModel, repositoryGeneration, connected])
   const gitnaActions: GitnaViewerActions | undefined =
     workingScope == null
