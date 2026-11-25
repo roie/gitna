@@ -115,6 +115,59 @@ func TestMutationQueueSkipsCancelledQueuedWork(t *testing.T) {
 	}
 }
 
+func TestMutationQueueResultTimeoutWhileRunning(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		q := NewMutationQueue()
+		defer func() { q.Stop(); q.Wait() }()
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		started := make(chan struct{})
+		finish := make(chan struct{})
+		defer close(finish)
+		type result struct {
+			value string
+			err   error
+		}
+		returned := make(chan result, 1)
+		go func() {
+			value, err := DoResult(ctx, q, func(context.Context) (string, error) {
+				close(started)
+				<-finish
+				return "late result", nil
+			})
+			returned <- result{value, err}
+		}()
+		synctest.Wait()
+		select {
+		case <-started:
+		default:
+			t.Fatal("mutation did not start before timeout")
+		}
+		time.Sleep(time.Second)
+		synctest.Wait()
+		select {
+		case got := <-returned:
+			if got.value != "" || !errors.Is(got.err, context.DeadlineExceeded) {
+				t.Fatalf("result after timeout = %+v", got)
+			}
+		default:
+			t.Fatal("caller waited for the running mutation after timeout")
+		}
+	})
+}
+
+func TestMutationQueueResultPreservesFailureDetails(t *testing.T) {
+	q := NewMutationQueue()
+	defer func() { q.Stop(); q.Wait() }()
+	wantErr := errors.New("mutation failed")
+	value, err := DoResult(t.Context(), q, func(context.Context) (string, error) {
+		return "failure details", wantErr
+	})
+	if value != "failure details" || !errors.Is(err, wantErr) {
+		t.Fatalf("result = %q, %v", value, err)
+	}
+}
+
 func TestMutationQueueDoCancelledBeforeStart(t *testing.T) {
 	q := NewMutationQueue()
 	t.Cleanup(func() { q.Stop(); q.Wait() })

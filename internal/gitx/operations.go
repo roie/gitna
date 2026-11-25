@@ -82,20 +82,32 @@ func (q *MutationQueue) run() {
 // finishes (mutations are never left half-applied) but the caller sees
 // ctx.Err(). Submissions after Stop return ErrMutationQueueClosed.
 func (q *MutationQueue) Do(ctx context.Context, fn func(context.Context) error) error {
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	default:
+	_, err := DoResult(ctx, q, func(ctx context.Context) (struct{}, error) {
+		return struct{}{}, fn(ctx)
+	})
+	return err
+}
+
+// DoResult enqueues a mutation like Do and returns its result only after it completes.
+func DoResult[T any](ctx context.Context, q *MutationQueue, fn func(context.Context) (T, error)) (T, error) {
+	var zero T
+	if err := ctx.Err(); err != nil {
+		return zero, err
 	}
-	j := &queueJob{ctx: ctx, fn: fn, done: make(chan error, 1)}
-	if err := q.enqueue(j); err != nil {
+	var result T
+	j := &queueJob{ctx: ctx, done: make(chan error, 1), fn: func(ctx context.Context) error {
+		value, err := fn(ctx)
+		result = value
 		return err
+	}}
+	if err := q.enqueue(j); err != nil {
+		return zero, err
 	}
 	select {
 	case err := <-j.done:
-		return err
+		return result, err
 	case <-ctx.Done():
-		return ctx.Err()
+		return zero, ctx.Err()
 	}
 }
 

@@ -170,26 +170,19 @@ func (a *repoAdapter) FileBlame(ctx context.Context, path string, budget ...int6
 }
 
 func (a *repoAdapter) WriteWorktreeFile(ctx context.Context, path, content, expectedHash string, budget ...int64) (protocol.WorktreeFile, error) {
-	var file protocol.WorktreeFile
-	err := a.queue.Do(ctx, func(ctx context.Context) error {
-		var err error
-		file, err = a.current().WriteWorktreeFile(ctx, path, content, expectedHash, budget...)
-		return err
+	return gitx.DoResult(ctx, a.queue, func(ctx context.Context) (protocol.WorktreeFile, error) {
+		return a.current().WriteWorktreeFile(ctx, path, content, expectedHash, budget...)
 	})
-	return file, err
 }
 
 func (a *repoAdapter) CreateWorktreeFile(ctx context.Context, path, content string, budget ...int64) (protocol.WorktreeFile, error) {
-	var file protocol.WorktreeFile
-	err := a.queue.Do(ctx, func(ctx context.Context) error {
-		var err error
-		file, err = a.current().CreateWorktreeFile(ctx, path, content, budget...)
-		return err
+	return gitx.DoResult(ctx, a.queue, func(ctx context.Context) (protocol.WorktreeFile, error) {
+		file, err := a.current().CreateWorktreeFile(ctx, path, content, budget...)
+		if err == nil {
+			a.invalidateFileSearch()
+		}
+		return file, err
 	})
-	if err == nil {
-		a.invalidateFileSearch()
-	}
-	return file, err
 }
 
 func (a *repoAdapter) CreateWorktreeEntry(ctx context.Context, path string, directory bool) error {
@@ -281,16 +274,15 @@ func (a *repoAdapter) UnstagePatch(ctx context.Context, patch []byte) error {
 }
 
 func (a *repoAdapter) Commit(ctx context.Context, req protocol.CommitRequest) (protocol.OperationResult, error) {
-	var result protocol.OperationResult
-	err := a.queue.Do(ctx, func(ctx context.Context) error {
+	return gitx.DoResult(ctx, a.queue, func(ctx context.Context) (protocol.OperationResult, error) {
 		res, err := a.current().Commit(ctx, a.runner, req.Message, req.Amend)
-		result.OK = res.ExitCode == 0
-		result.ExitCode = res.ExitCode
-		result.Stdout = strings.TrimSpace(string(res.Stdout))
-		result.Stderr = strings.TrimSpace(string(res.Stderr))
-		return err
+		return protocol.OperationResult{
+			OK:       res.ExitCode == 0,
+			ExitCode: res.ExitCode,
+			Stdout:   strings.TrimSpace(string(res.Stdout)),
+			Stderr:   strings.TrimSpace(string(res.Stderr)),
+		}, err
 	})
-	return result, err
 }
 
 func (a *repoAdapter) CreateBranch(ctx context.Context, name, start string) error {
