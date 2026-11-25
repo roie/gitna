@@ -51,7 +51,7 @@ import { DraftComment } from '../features/conversations/draft-comment'
 import { relocateDraft } from '../features/conversations/draft-location'
 import { Thread } from '../features/conversations/thread'
 import { GlobalToastHost } from './connection-status'
-import { folderDisplayName, Opening } from './opening'
+import { folderDisplayName } from './opening'
 import {
   FOLDER_OPEN_LOADING_DELAY_MS,
   FolderOpenDeadline,
@@ -1727,7 +1727,6 @@ export function Workbench({
   const [retryingFolder, setRetryingFolder] = useState(false)
   const deadline =
     retryingFolder || openedAt == null ? undefined : openedAt + FOLDER_OPEN_LOADING_DELAY_MS
-  const startupLoading = openedAt == null && repository.snapshot == null && repository.error == null
   const snapshotAt = repository.firstSnapshotAt
   const paneDeadline =
     deadline != null && snapshotAt != null && snapshotAt >= deadline
@@ -1761,9 +1760,7 @@ export function Workbench({
   return (
     <FolderOpenDeadline.Provider value={paneDeadline}>
       <div
-        aria-hidden={startupLoading || undefined}
         className="contents"
-        inert={startupLoading || undefined}
         onPointerDownCapture={() => {
           destinationInteracted.current = true
         }}
@@ -2428,13 +2425,6 @@ export function Workbench({
           />
         )}
       </div>
-      {startupLoading && (
-        <Opening
-          path={decodeURIComponent(
-            window.location.pathname.split('/').filter(Boolean).at(-1) ?? 'folder',
-          )}
-        />
-      )}
     </FolderOpenDeadline.Provider>
   )
 }

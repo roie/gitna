@@ -34,7 +34,10 @@ async function mountApp(root: HTMLElement): Promise<void> {
   try {
     const { Workbench } = await import('./app/workbench')
     createRoot(root).render(
-      <App Workbench={Workbench} initialDestination={{ folderURL, prepared, disconnect }} />,
+      <App
+        Workbench={Workbench}
+        initialDestination={{ folderURL, openedAt: 0, prepared, disconnect }}
+      />,
     )
   } catch (error) {
     disconnect()

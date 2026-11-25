@@ -805,6 +805,31 @@ async function checkMinimum(page: Page, status: ReturnType<Page['getByRole']>) {
   await expect(status).toHaveCount(0)
 }
 
+test('cold open draws the workbench at once and shows one status after the folder-open deadline', async ({
+  page,
+  app,
+}) => {
+  const pending = await hold(page, '**/api/v1/snapshot')
+  const status = page.getByRole('heading', { name: 'Loading repository…', exact: true })
+  try {
+    const opened = page.goto(app.url, { waitUntil: 'commit' })
+    const route = await pending.request
+    await opened
+    const review = page.locator('[aria-label="Review"]')
+    await expect(review).toBeVisible()
+    await expect(page.getByRole('combobox', { name: 'Folder path' })).toBeVisible()
+    await expect(page.locator('[data-folder-loading], [data-startup-loading]')).toHaveCount(0)
+    await expect(status).toHaveCount(0)
+    await expect(status).toBeVisible({ timeout: 5000 })
+    await expect(page.locator('[data-folder-loading]')).toHaveCount(0)
+    await route.continue()
+    pending.release()
+    await expect(status).toHaveCount(0)
+  } finally {
+    pending.release()
+  }
+})
+
 for (const speed of ['fast', 'slow'] as const) {
   const slow = speed === 'slow'
 
