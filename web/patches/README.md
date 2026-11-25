@@ -41,6 +41,11 @@ elements, and makes built-in middle truncation split text only at Unicode
 grapheme boundaries with `Intl.Segmenter`. It preserves emoji sequences and
 combining marks instead of dividing them between separate DOM elements.
 
+The patch also stops ignored entries from counting toward their parent
+folders' "contains changes" dot, so a folder holding only ignored files (for
+example `node_modules`) shows no status. The ignored entries keep their own
+ignored status.
+
 The patch is retained as the reproducible distribution artifact rather than a
 parallel or copied Tree implementation. See `THIRD_PARTY_NOTICES.md` for the
 license and attribution record.

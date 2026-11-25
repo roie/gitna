@@ -176,6 +176,29 @@ index 28da4587a441327b99815d25bccd6d899b4dcad4..7be9ec7051414fa2172ba021ac6af91c
  			name: row.name,
  			path: projection.path,
  			posInSet: projection.posInSet ?? this.#projectionPosInSetByIndex[projectionIndex] ?? 0,
+diff --git a/dist/model/gitStatus.js b/dist/model/gitStatus.js
+index 1e57ee3cbdcbfafaa4c42186008015383ecd390f..bcb82f102a20d61bcf6d68190ac4fdf36b77d9c4 100644
+--- a/dist/model/gitStatus.js
++++ b/dist/model/gitStatus.js
+@@ -106,13 +106,16 @@ function removeGitStatusPath({ canonicalPath, changeCountByDirectoryPath, direct
+ 	if (previousStatus == null) return false;
+ 	statusByPath.delete(canonicalPath);
+ 	if (previousStatus === "ignored" && canonicalPath.endsWith("/")) ignoredDirectoryPaths.delete(canonicalPath);
+-	decrementAncestorChangeCounts(changeCountByDirectoryPath, directoriesWithChanges, canonicalPath);
++	if (previousStatus !== "ignored") decrementAncestorChangeCounts(changeCountByDirectoryPath, directoriesWithChanges, canonicalPath);
+ 	return true;
+ }
+ function setGitStatusPath({ canonicalPath, changeCountByDirectoryPath, directoriesWithChanges, ignoredDirectoryPaths, isDirectory, status, statusByPath }) {
+ 	const previousStatus = statusByPath.get(canonicalPath);
+ 	if (previousStatus === status) return false;
+-	if (previousStatus == null) incrementAncestorChangeCounts(changeCountByDirectoryPath, directoriesWithChanges, canonicalPath);
++	const wasCounted = previousStatus != null && previousStatus !== "ignored";
++	const isCounted = status !== "ignored";
++	if (!wasCounted && isCounted) incrementAncestorChangeCounts(changeCountByDirectoryPath, directoriesWithChanges, canonicalPath);
++	else if (wasCounted && !isCounted) decrementAncestorChangeCounts(changeCountByDirectoryPath, directoriesWithChanges, canonicalPath);
+ 	statusByPath.set(canonicalPath, status);
+ 	if (status === "ignored" && isDirectory) ignoredDirectoryPaths.add(canonicalPath);
+ 	else if (isDirectory) ignoredDirectoryPaths.delete(canonicalPath);
 diff --git a/dist/model/internalTypes.d.ts b/dist/model/internalTypes.d.ts
 index 5223d169d1e82e6307fb480578cfe265252b85a3..a5b8e77fb16088283ba907dd890ff2688dfa0dc5 100644
 --- a/dist/model/internalTypes.d.ts
