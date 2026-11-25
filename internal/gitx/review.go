@@ -12,6 +12,7 @@ import (
 const (
 	maxReviewPageBytes = 8 << 20
 	maxReviewPageFiles = 25
+	reviewLeadFiles    = 5
 )
 
 type reviewChange struct {
@@ -37,7 +38,20 @@ func (r Repository) Review(ctx context.Context, runner Runner, scope protocol.Di
 	if err != nil {
 		return protocol.ReviewPage{}, err
 	}
-	changes, hasMore, err := nextReviewChanges(ctx, changes, after, maxReviewPageFiles)
+	limit := maxReviewPageFiles
+	if opts.ReviewLead && after == "" {
+		limit = reviewLeadFiles
+	}
+	key := func(change reviewChange) string {
+		if opts.Path == "" {
+			return reviewChangeKey(change)
+		}
+		if change.Path == opts.Path {
+			return "0" + reviewChangeKey(change)
+		}
+		return "1" + reviewChangeKey(change)
+	}
+	changes, hasMore, err := nextReviewChangesByKey(ctx, changes, after, limit, key)
 	if err != nil {
 		return protocol.ReviewPage{}, err
 	}
@@ -88,7 +102,7 @@ func (r Repository) Review(ctx context.Context, runner Runner, scope protocol.Di
 
 	page := protocol.ReviewPage{Response: response}
 	if (nextIndex < len(changes) || hasMore) && len(response.Supplements) > 0 {
-		page.NextAfter = reviewChangeKey(changes[nextIndex-1])
+		page.NextAfter = key(changes[nextIndex-1])
 	}
 	return page, nil
 }
@@ -120,19 +134,23 @@ func (r Repository) resolveReviewSides(ctx context.Context, runner Runner, scope
 // This avoids sorting the complete manifest and checks cancellation while
 // scanning it. Production runner output is independently capped by Runner.
 func nextReviewChanges(ctx context.Context, changes []reviewChange, after string, limit int) ([]reviewChange, bool, error) {
+	return nextReviewChangesByKey(ctx, changes, after, limit, reviewChangeKey)
+}
+
+func nextReviewChangesByKey(ctx context.Context, changes []reviewChange, after string, limit int, keyOf func(reviewChange) string) ([]reviewChange, bool, error) {
 	selected := make([]reviewChange, 0, min(limit, len(changes)))
 	eligible := 0
 	for _, change := range changes {
 		if err := ctx.Err(); err != nil {
 			return nil, false, err
 		}
-		key := reviewChangeKey(change)
+		key := keyOf(change)
 		if key <= after {
 			continue
 		}
 		eligible++
 		index := sort.Search(len(selected), func(index int) bool {
-			return reviewChangeKey(selected[index]) >= key
+			return keyOf(selected[index]) >= key
 		})
 		if index >= limit {
 			continue

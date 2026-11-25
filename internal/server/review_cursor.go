@@ -17,6 +17,7 @@ type reviewCursor struct {
 	Commit     string             `json:"commit,omitempty"`
 	From       string             `json:"from,omitempty"`
 	To         string             `json:"to,omitempty"`
+	Selected   string             `json:"selected,omitempty"`
 	After      string             `json:"after"`
 }
 
@@ -41,5 +42,5 @@ func decodeReviewCursor(raw string) (reviewCursor, error) {
 }
 
 func (cursor reviewCursor) matches(scope protocol.DiffScope, opts protocol.DiffOptions) bool {
-	return cursor.Scope == scope && cursor.Commit == opts.Commit && cursor.From == opts.CompareFrom && cursor.To == opts.CompareTo
+	return cursor.Scope == scope && cursor.Commit == opts.Commit && cursor.From == opts.CompareFrom && cursor.To == opts.CompareTo && cursor.Selected == opts.Path
 }

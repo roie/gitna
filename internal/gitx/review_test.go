@@ -5,11 +5,89 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/roie/gitna/internal/protocol"
 )
+
+func reviewLeadRepo(t *testing.T, count int) (Repository, []string) {
+	t.Helper()
+	root := initTestRepo(t)
+	repo := Repository{Root: root, GitDir: filepath.Join(root, ".git")}
+	paths := make([]string, count)
+	for index := range paths {
+		paths[index] = fmt.Sprintf("f%02d.txt", index)
+		writeFile(t, filepath.Join(root, paths[index]), "base\n")
+	}
+	runGit(t, root, "add", ".")
+	runGit(t, root, "commit", "-qm", "base")
+	for _, path := range paths {
+		writeFile(t, filepath.Join(root, path), "changed\n")
+	}
+	return repo, paths
+}
+
+func reviewPaths(page protocol.ReviewPage) []string {
+	paths := make([]string, 0, len(page.Response.Supplements))
+	for _, supplement := range page.Response.Supplements {
+		paths = append(paths, supplement.Path)
+	}
+	return paths
+}
+
+func TestReviewLeadIncludesSelectedDiffAndContinuesWithoutDuplicates(t *testing.T) {
+	repo, paths := reviewLeadRepo(t, reviewLeadFiles+3)
+	runner := &ExecRunner{}
+	last := paths[len(paths)-1]
+	for _, selected := range []string{"", last, "missing.txt"} {
+		t.Run("selected="+selected, func(t *testing.T) {
+			want := append([]string(nil), paths...)
+			if selected == last {
+				want = append([]string{last}, paths[:len(paths)-1]...)
+			}
+			opts := protocol.DiffOptions{Path: selected, ReviewLead: true}
+			lead, err := repo.Review(t.Context(), runner, protocol.DiffUnstaged, opts, "")
+			if err != nil || lead.NextAfter == "" {
+				t.Fatalf("lead page: %+v, %v", lead, err)
+			}
+			if got := reviewPaths(lead); !slices.Equal(got, want[:reviewLeadFiles]) {
+				t.Fatalf("lead files = %v, want %v", got, want[:reviewLeadFiles])
+			}
+			if first := lead.Response.Supplements[0]; !strings.Contains(first.Diff.Patch, "+changed") {
+				t.Fatalf("lead diff: %+v", first)
+			}
+			rest, err := repo.Review(t.Context(), runner, protocol.DiffUnstaged, opts, lead.NextAfter)
+			if err != nil || rest.NextAfter != "" {
+				t.Fatalf("continuation: %+v, %v", rest, err)
+			}
+			if got := reviewPaths(rest); !slices.Equal(got, want[reviewLeadFiles:]) {
+				t.Fatalf("continuation files = %v, want %v", got, want[reviewLeadFiles:])
+			}
+		})
+	}
+}
+
+func TestReviewLeadBuildsFewerDiffsThanFirstPage(t *testing.T) {
+	repo, paths := reviewLeadRepo(t, reviewLeadFiles+3)
+	calls := func(lead bool) (int, protocol.ReviewPage) {
+		runner := &editorCountingRunner{Runner: &ExecRunner{}}
+		page, err := repo.Review(t.Context(), runner, protocol.DiffUnstaged, protocol.DiffOptions{ReviewLead: lead}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return runner.calls, page
+	}
+	full, fullPage := calls(false)
+	lead, leadPage := calls(true)
+	if len(fullPage.Response.Supplements) != len(paths) || len(leadPage.Response.Supplements) != reviewLeadFiles {
+		t.Fatalf("supplements: full=%d lead=%d", len(fullPage.Response.Supplements), len(leadPage.Response.Supplements))
+	}
+	if lead >= full {
+		t.Fatalf("lead page ran %d git commands, first full page ran %d", lead, full)
+	}
+}
 
 func TestReviewScopes(t *testing.T) {
 	root := initTestRepo(t)

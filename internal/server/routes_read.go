@@ -194,6 +194,8 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	opts := protocol.DiffOptions{
+		Path:        q.Get("selected"),
+		ReviewLead:  q.Get("lead") == "1",
 		Commit:      q.Get("commit"),
 		CompareFrom: q.Get("from"),
 		CompareTo:   q.Get("to"),
@@ -250,6 +252,7 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 				Commit:     opts.Commit,
 				From:       opts.CompareFrom,
 				To:         opts.CompareTo,
+				Selected:   opts.Path,
 				After:      page.NextAfter,
 			})
 			if err != nil {

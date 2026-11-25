@@ -12,6 +12,7 @@ import {
   appendReviewDiff,
   createReviewAccumulator,
   snapshotReviewData,
+  sortReviewItems,
   takePendingReviewItems,
   type ReviewAccumulator,
   type LoadedReviewData,
@@ -172,6 +173,7 @@ export interface GitnaReviewAccumulator {
   cacheKey: string
   generation: number
   itemVersion: number
+  seen: Set<string>
 }
 
 export function createGitnaReviewAccumulator(
@@ -184,14 +186,45 @@ export function createGitnaReviewAccumulator(
     cacheKey: `${cacheNamespace}${reviewIdentityKey(review)}:${review.generation}`,
     generation: review.generation,
     itemVersion,
+    seen: new Set(),
   }
 }
 
 /** Appends one bounded server page while Pierre retains parsing and item ownership. */
+type AppendedReviewPage = { data: LoadedReviewData; pendingItems: LoadedReviewData['items'] }
+
 export function appendGitnaReviewPage(
   assembly: GitnaReviewAccumulator,
   review: ReviewResponse,
-): { data: LoadedReviewData; pendingItems: LoadedReviewData['items'] } {
+): AppendedReviewPage {
+  const steps = appendReviewPageSteps(assembly, review)
+  let step = steps.next()
+  while (!step.done) step = steps.next()
+  return step.value
+}
+
+/** Same as appendGitnaReviewPage, but gives the main thread back between files. */
+export async function appendGitnaReviewPageSliced(
+  assembly: GitnaReviewAccumulator,
+  review: ReviewResponse,
+  yieldToMain: () => Promise<void>,
+): Promise<AppendedReviewPage> {
+  const steps = appendReviewPageSteps(assembly, review)
+  let sliceStart = performance.now()
+  for (;;) {
+    const step = steps.next()
+    if (step.done) return step.value
+    if (performance.now() - sliceStart > 8) {
+      await yieldToMain()
+      sliceStart = performance.now()
+    }
+  }
+}
+
+function* appendReviewPageSteps(
+  assembly: GitnaReviewAccumulator,
+  review: ReviewResponse,
+): Generator<void, AppendedReviewPage> {
   if (review.generation !== assembly.generation) {
     throw new Error('Review changed while additional files were loading')
   }
@@ -203,12 +236,18 @@ export function appendGitnaReviewPage(
     })
     for (const patch of parsed) {
       for (const fileDiff of patch.files) {
+        const seenKey = `${fileDiff.name}\0${fileDiff.prevName ?? ''}`
+        if (assembly.seen.has(seenKey)) continue
+        assembly.seen.add(seenKey)
         appendReviewDiff(accumulator, fileDiff, undefined)
       }
     }
   }
 
   for (const supplement of review.supplements) {
+    const seenKey = `${supplement.path}\0${supplement.kind === 'renamed' ? supplement.diff.before.path : ''}`
+    if (assembly.seen.has(seenKey)) continue
+    assembly.seen.add(seenKey)
     const after: FileContents = {
       name: supplement.path,
       contents:
@@ -250,8 +289,10 @@ export function appendGitnaReviewPage(
     const item = accumulator.items.at(-1)
     const annotations = diffImageAnnotations(supplement.diff, supplement.path)
     if (item?.type === 'diff' && annotations.length > 0) item.annotations = annotations
+    yield
   }
 
+  if (review.supplements.length > 0) sortReviewItems(accumulator)
   const pendingItems = takePendingReviewItems(accumulator)
   for (const item of pendingItems) {
     item.version = assembly.itemVersion

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Locator, Page } from '@playwright/test'
@@ -19,6 +20,12 @@ async function settleLayout(page: Page, frames = 40): Promise<void> {
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
     }
   }, frames)
+}
+
+async function waitForFullReview(viewer: Locator): Promise<void> {
+  await expect
+    .poll(() => viewer.evaluate((element) => element.scrollHeight), { timeout: 20_000 })
+    .toBeGreaterThan(40_000)
 }
 
 async function refreshUnrelatedFile(
@@ -65,6 +72,7 @@ test('file selection jumps directly to the selected diff without animated scroll
   await tree.getByRole('treeitem', { name: 'binary.dat', exact: true }).click()
   const viewer = page.locator('.code-view')
   await expect(viewer).toBeVisible()
+  await waitForFullReview(viewer)
   await settleLayout(page)
 
   const path = 'scroll-002.txt'
@@ -105,6 +113,7 @@ for (const surface of ['Changes list', 'diff view'] as const) {
     await expect(tree.getByRole('treeitem', { name: 'binary.dat', exact: true })).toBeVisible()
     await tree.getByRole('treeitem', { name: 'binary.dat', exact: true }).click()
     await expect(page.locator('.code-view')).toBeVisible()
+    await waitForFullReview(page.locator('.code-view'))
     await settleLayout(page)
     const scroller =
       surface === 'Changes list'
@@ -178,3 +187,77 @@ for (const surface of ['Changes list', 'diff view'] as const) {
     ).toBeInViewport()
   })
 }
+
+async function openLastCommitFile(page: Page, repo: string, url: string): Promise<Locator> {
+  for (let index = 0; index < 12; index++) {
+    writeFileSync(
+      join(repo, `zz-${String(index).padStart(2, '0')}.txt`),
+      Array.from({ length: 150 }, (_, line) => `zz-${index} reading line ${line + 1}`).join('\n') +
+        '\n',
+    )
+  }
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' })
+  git('add', '-A')
+  git('commit', '-qm', 'many files')
+  const oid = git('rev-parse', 'HEAD').trim()
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto(url)
+  await page.locator('[data-section="graph"]').click()
+  const row = page.locator(`[data-graph-oid="${oid}"]`)
+  await row.locator('[data-graph-disclosure]').click()
+  await row.getByRole('treeitem', { name: 'zz-11.txt', exact: true }).click()
+  const viewer = page.locator('.code-view')
+  await expect(viewer).toBeVisible()
+  await expect(page.getByText('zz-11 reading line 1', { exact: true })).toBeVisible()
+  return viewer
+}
+
+test('files loading above a scrolled selection do not move the reading position', async ({
+  page,
+  app,
+}) => {
+  const viewer = await openLastCommitFile(page, app.repo, app.url)
+  await viewer.evaluate((element) => {
+    element.scrollTop = 300
+  })
+  await settleLayout(page, 5)
+  const anchor = await visibleLine(viewer)
+  await viewer.evaluate((element, text) => {
+    const win = window as unknown as { anchorDrift: number }
+    win.anchorDrift = 0
+    const find = () =>
+      [...element.querySelectorAll('diffs-container')]
+        .flatMap((container) => [...(container.shadowRoot?.querySelectorAll('[data-line]') ?? [])])
+        .find((line) => line.textContent === text)
+    const origin = find()!.getBoundingClientRect().top
+    const sample = () => {
+      const line = find()
+      if (line != null) {
+        win.anchorDrift = Math.max(
+          win.anchorDrift,
+          Math.abs(line.getBoundingClientRect().top - origin),
+        )
+      }
+      requestAnimationFrame(sample)
+    }
+    sample()
+  }, anchor.text)
+  await expect
+    .poll(() => viewer.evaluate((element) => element.scrollHeight), { timeout: 20_000 })
+    .toBeGreaterThan(30_000)
+  await settleLayout(page)
+  const drift = await page.evaluate(
+    () => (window as unknown as { anchorDrift: number }).anchorDrift,
+  )
+  expect(drift, 'the reading line never moves in any frame').toBeLessThanOrEqual(2)
+})
+
+test('files loading above an unscrolled selection keep it in view', async ({ page, app }) => {
+  const viewer = await openLastCommitFile(page, app.repo, app.url)
+  await expect
+    .poll(() => viewer.evaluate((element) => element.scrollHeight), { timeout: 20_000 })
+    .toBeGreaterThan(30_000)
+  await settleLayout(page)
+  await expect(page.getByText('zz-11 reading line 1', { exact: true })).toBeInViewport()
+  expect(await viewer.evaluate((element) => element.scrollTop)).toBeGreaterThan(20_000)
+})

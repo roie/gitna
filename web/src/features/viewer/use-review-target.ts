@@ -3,11 +3,12 @@ import type { CodeViewHandle } from '@pierre/diffs/react'
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { ApiError, type ApiClient, type ReviewRequest } from '../../lib/api'
 import type { CommentMetadata, ViewerLoadState } from '../../lib/review-types'
-import type { DiffScope, FileDiff, ReviewIdentity } from '../../lib/types'
+import type { DiffScope, FileDiff, ReviewIdentity, ReviewResponse } from '../../lib/types'
 import type { GitnaRepository, RepositoryFileComparison } from '../../repository/repository'
 import { nativeMediaKind } from './preview/media-preview'
 import {
   appendGitnaReviewPage,
+  appendGitnaReviewPageSliced,
   createGitnaReviewAccumulator,
   adaptWorktreeComparison,
   draftDiffItem,
@@ -25,14 +26,79 @@ export interface ReviewTarget {
   selectedPath?: string
 }
 
+interface ReviewPageNode {
+  page: Promise<ReviewResponse>
+  next: Promise<ReviewPageNode | null>
+}
+
 interface ReviewPagingState {
+  applying: Promise<unknown>
   assembly: GitnaReviewAccumulator
   controller: AbortController
   cursor?: string
+  hurry?: boolean
   loadedPages: number
   loading: boolean
+  pages?: ReviewPageNode
   request: ReviewRequest
+  requestedPath?: string
+  startedAt: number
   targetKey: string
+}
+
+const BACKGROUND_REVIEW_DELAY_MS = 1200
+const BACKGROUND_REVIEW_QUIET_MS = 300
+let lastInputAt = 0
+if (typeof window !== 'undefined') {
+  for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel']) {
+    window.addEventListener(
+      type,
+      () => {
+        lastInputAt = performance.now()
+      },
+      { capture: true, passive: true },
+    )
+  }
+}
+
+function waitForIdle(): Promise<void> {
+  return new Promise((resolve) => {
+    if ('requestIdleCallback' in window)
+      window.requestIdleCallback(() => resolve(), { timeout: 100 })
+    else setTimeout(resolve, 0)
+  })
+}
+
+// Background pages are fetched at once but parsed and rendered only while the
+// user is not interacting, so a click never queues behind that work.
+function waitUntilQuiet(startedAt: number): Promise<void> {
+  return new Promise((resolve) => {
+    const check = () => {
+      const wait =
+        Math.max(startedAt + BACKGROUND_REVIEW_DELAY_MS, lastInputAt + BACKGROUND_REVIEW_QUIET_MS) -
+        performance.now()
+      if (wait > 0) setTimeout(check, wait)
+      else void waitForIdle().then(resolve)
+    }
+    check()
+  })
+}
+
+function fetchReviewPages(
+  api: ApiClient,
+  request: ReviewRequest,
+  cursor: string,
+  chain = true,
+): ReviewPageNode {
+  const page = api.review({ ...request, cursor })
+  const next = page.then((response) =>
+    chain && response.nextCursor != null
+      ? fetchReviewPages(api, request, response.nextCursor)
+      : null,
+  )
+  page.catch(() => undefined)
+  next.catch(() => undefined)
+  return { page, next }
 }
 
 const rasterImagePattern = /\.(?:gif|jpe?g|png|webp)$/i
@@ -317,8 +383,17 @@ export function useReviewTarget({
       )
     }
     const loadReview = async (): Promise<LoadedReviewData> => {
-      const request = { ...target.request!, signal: reviewAbortController.signal }
+      const request = {
+        ...target.request!,
+        lead: !refreshingVisibleReview,
+        selected: target.selectedPath,
+        signal: reviewAbortController.signal,
+      }
       let page = await repository.api.review(request)
+      const pages =
+        request.lead && page.nextCursor != null
+          ? fetchReviewPages(repository.api, request, page.nextCursor)
+          : undefined
       setReviewIdentity({ key: target.key, identity: page.identity })
       // CodeView ignores new content for matching IDs and versions, even across commits.
       const assembly = createGitnaReviewAccumulator(
@@ -338,12 +413,15 @@ export function useReviewTarget({
         loadedPages++
       }
       reviewPagingRef.current = {
+        applying: Promise.resolve(),
         assembly,
         controller: reviewAbortController,
         cursor: page.nextCursor,
         loadedPages,
         loading: false,
+        pages,
         request,
+        startedAt: performance.now(),
         targetKey: target.key,
       }
       return withDiffDrafts(repository.api, getDrafts, result.data, request.scope)
@@ -428,48 +506,112 @@ export function useReviewTarget({
     reviewDataRef.current = reviewData
   }, [getDrafts, reviewData, updateViewerItems, viewerRef])
 
+  const applyReviewPage = useCallback(
+    (paging: ReviewPagingState, page: ReviewResponse) => {
+      const applied = paging.applying.then(async () => {
+        if (reviewPagingRef.current !== paging) return null
+        const result = paging.request.lead
+          ? await appendGitnaReviewPageSliced(paging.assembly, page, waitForIdle)
+          : appendGitnaReviewPage(paging.assembly, page)
+        const data = await withDiffDrafts(
+          repository.api,
+          getDrafts,
+          result.data,
+          paging.request.scope,
+        )
+        if (reviewPagingRef.current !== paging) return null
+        setReviewData(withDraftItems(data, true))
+        return result
+      })
+      paging.applying = applied.catch(() => null)
+      return applied
+    },
+    [getDrafts, repository.api, withDraftItems],
+  )
+
+  const reportReviewPagingError = useCallback(
+    (paging: ReviewPagingState, error: unknown) => {
+      if (
+        reviewPagingRef.current !== paging ||
+        paging.controller.signal.aborted ||
+        (error instanceof ApiError && error.code === 'review-invalidated')
+      ) {
+        return
+      }
+      setReviewActionError(
+        `Could not load remaining changes: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    },
+    [setReviewActionError],
+  )
+
   const loadMoreReview = useCallback(
     async (untilPath?: string) => {
       const paging = reviewPagingRef.current
-      if (paging == null || paging.cursor == null || paging.loading) return
+      if (paging == null || paging.cursor == null) return
+      if (paging.loading) {
+        paging.hurry = true
+        return
+      }
       paging.loading = true
       try {
         do {
-          const page = await repository.api.review({
-            ...paging.request,
-            cursor: paging.cursor,
-          })
+          const node: ReviewPageNode =
+            paging.pages ?? fetchReviewPages(repository.api, paging.request, paging.cursor, false)
+          const page: ReviewResponse = await node.page
+          if (paging.request.lead && !paging.hurry) await waitUntilQuiet(paging.startedAt)
           if (reviewPagingRef.current !== paging) return
-          const result = appendGitnaReviewPage(paging.assembly, page)
+          paging.pages = (await node.next) ?? undefined
           paging.cursor = page.nextCursor
           paging.loadedPages++
-          const data = await withDiffDrafts(
-            repository.api,
-            getDrafts,
-            result.data,
-            paging.request.scope,
+          const result = await applyReviewPage(paging, page)
+          if (result == null) return
+          if (
+            !paging.request.lead &&
+            (untilPath == null || result.data.treeSource.pathToItemId.has(untilPath))
           )
+            return
           if (reviewPagingRef.current !== paging) return
-          setReviewData(withDraftItems(data, true))
-          if (untilPath == null || result.data.treeSource.pathToItemId.has(untilPath)) return
         } while (paging.cursor != null)
       } catch (error) {
-        if (
-          reviewPagingRef.current !== paging ||
-          paging.controller.signal.aborted ||
-          (error instanceof ApiError && error.code === 'review-invalidated')
-        ) {
-          return
-        }
-        setReviewActionError(
-          `Could not load remaining changes: ${error instanceof Error ? error.message : String(error)}`,
-        )
+        reportReviewPagingError(paging, error)
       } finally {
         if (reviewPagingRef.current === paging) paging.loading = false
       }
     },
-    [getDrafts, repository.api, setReviewActionError, withDraftItems],
+    [applyReviewPage, reportReviewPagingError, repository.api],
   )
+
+  const loadSelectedReview = useCallback(
+    async (path: string) => {
+      const paging = reviewPagingRef.current
+      if (paging == null || paging.requestedPath === path) return
+      paging.requestedPath = path
+      try {
+        const page = await repository.api.review({
+          ...paging.request,
+          selected: path,
+          cursor: undefined,
+        })
+        if (reviewPagingRef.current !== paging) return
+        await applyReviewPage(paging, { ...page, nextCursor: undefined })
+      } catch (error) {
+        reportReviewPagingError(paging, error)
+      }
+    },
+    [applyReviewPage, reportReviewPagingError, repository.api],
+  )
+
+  useEffect(() => {
+    const paging = reviewPagingRef.current
+    if (reviewData == null || paging?.cursor == null || !paging.request.lead) return
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        if (reviewPagingRef.current === paging && !paging.loading) void loadMoreReview()
+      })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [loadMoreReview, reviewData])
 
   useEffect(() => {
     const selectedPath = target?.selectedPath
@@ -480,8 +622,10 @@ export function useReviewTarget({
     ) {
       return
     }
-    void loadMoreReview(selectedPath)
-  }, [loadMoreReview, reviewData, target?.selectedPath])
+    const paging = reviewPagingRef.current
+    if (paging?.cursor != null && paging.request.lead) void loadSelectedReview(selectedPath)
+    else void loadMoreReview(selectedPath)
+  }, [loadMoreReview, loadSelectedReview, reviewData, target?.selectedPath])
 
   return {
     errorMessage,

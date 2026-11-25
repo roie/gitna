@@ -63,6 +63,7 @@ type fakeRepo struct {
 	compareCalls []string
 	reviewCalls  []protocol.ReviewIdentity
 	reviewAfters []string
+	reviewOpts   []protocol.DiffOptions
 	graphTips    []string
 	graphSkips   []int
 	graphLimits  []int
@@ -137,6 +138,7 @@ func (f *fakeRepo) Review(_ context.Context, scope protocol.DiffScope, opts prot
 		CompareTo:   opts.CompareTo,
 	})
 	f.reviewAfters = append(f.reviewAfters, after)
+	f.reviewOpts = append(f.reviewOpts, opts)
 	if f.err != nil {
 		return protocol.ReviewPage{}, f.err
 	}
@@ -1257,6 +1259,53 @@ func TestReviewRejectsInvalidOrMismatchedCursor(t *testing.T) {
 	}
 	if len(repo.reviewCalls) != 0 {
 		t.Fatalf("invalid cursor reached repository: %+v", repo.reviewCalls)
+	}
+}
+
+func TestReviewLeadPassesSelectionAndBindsCursorToIt(t *testing.T) {
+	repo := &fakeRepo{
+		review:          protocol.ReviewResponse{Supplements: []protocol.ReviewSupplement{{Path: "z.txt"}}},
+		reviewNextAfter: "0z.txt\x00",
+	}
+	srv, err := New(newTestFS(), Options{Token: testToken, Host: testHost, Repo: repo})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := func(rawURL string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, rawURL, nil)
+		req.Host = testHost
+		rec := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(rec, req)
+		return rec
+	}
+	base := "/g/" + testToken + "/api/v1/review?scope=unstaged&selected=z.txt"
+
+	first := request(base + "&lead=1")
+	if first.Code != http.StatusOK {
+		t.Fatalf("first status=%d body=%s", first.Code, first.Body)
+	}
+	var response protocol.ReviewResponse
+	if err := json.Unmarshal(first.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if len(repo.reviewOpts) != 1 || !repo.reviewOpts[0].ReviewLead || repo.reviewOpts[0].Path != "z.txt" {
+		t.Fatalf("first options = %+v", repo.reviewOpts)
+	}
+
+	repo.reviewNextAfter = ""
+	second := request(base + "&cursor=" + url.QueryEscape(response.NextCursor))
+	if second.Code != http.StatusOK || repo.reviewAfters[1] != "0z.txt\x00" || repo.reviewOpts[1].ReviewLead {
+		t.Fatalf("second status=%d afters=%q opts=%+v", second.Code, repo.reviewAfters, repo.reviewOpts)
+	}
+
+	for _, other := range []string{"&selected=a.txt", ""} {
+		rec := request("/g/" + testToken + "/api/v1/review?scope=unstaged" + other + "&cursor=" + url.QueryEscape(response.NextCursor))
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "invalid-review-cursor") {
+			t.Fatalf("selection %q status=%d body=%s", other, rec.Code, rec.Body)
+		}
+	}
+	if len(repo.reviewAfters) != 2 {
+		t.Fatalf("mismatched cursor reached repository: %q", repo.reviewAfters)
 	}
 }
 

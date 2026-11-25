@@ -30,6 +30,26 @@ function page(path: string, generation = 7, nextCursor?: string): ReviewResponse
   }
 }
 
+describe('review page order', () => {
+  it('keeps canonical file order when a page starts with the selected file', () => {
+    const load = (pages: string[][]) => {
+      const assembly = createGitnaReviewAccumulator(page('z.txt'))
+      let data!: ReturnType<typeof appendGitnaReviewPage>['data']
+      for (const paths of pages) {
+        const response = page(paths[0]!)
+        response.supplements = paths.flatMap((path) => page(path).supplements)
+        data = appendGitnaReviewPage(assembly, response).data
+      }
+      return data
+    }
+    const canonical = load([['a.txt', 'b.txt', 'z.txt']])
+    const selectedFirst = load([['z.txt'], ['a.txt', 'b.txt']])
+    expect(selectedFirst.items.map((item) => item.id)).toEqual(['a.txt', 'b.txt', 'z.txt'])
+    expect(selectedFirst.treeSource.paths).toEqual(canonical.treeSource.paths)
+    expect(selectedFirst.itemIdToFile).toEqual(canonical.itemIdToFile)
+  })
+})
+
 describe('parsed review patches', () => {
   it('retains stable, isolated worker cache keys for parsed patches', () => {
     const input: ReviewResponse = {

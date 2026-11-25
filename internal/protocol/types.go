@@ -207,6 +207,7 @@ const (
 // DiffOptions carries the path and ref inputs for a diff request. Paths are
 // repository-relative and always placed after -- when used with Git.
 type DiffOptions struct {
+	ReviewLead bool
 	// Path is the canonical change path (the new path for renames).
 	Path string
 	// OldPath is set for renames.

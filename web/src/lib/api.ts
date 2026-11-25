@@ -42,6 +42,8 @@ export interface ReviewRequest {
   from?: string
   to?: string
   cursor?: string
+  lead?: boolean
+  selected?: string
   signal?: AbortSignal
 }
 
@@ -284,6 +286,8 @@ export function reviewQuery(request: ReviewRequest): string {
   if (request.commit) params.set('commit', request.commit)
   if (request.from) params.set('from', request.from)
   if (request.to) params.set('to', request.to)
+  if (request.lead) params.set('lead', '1')
+  if (request.selected) params.set('selected', request.selected)
   if (request.cursor) params.set('cursor', request.cursor)
   return params.toString()
 }

@@ -124,6 +124,31 @@ export function appendReviewDiff(
   return itemIdRename
 }
 
+// Server pages may start with the selected file; the list keeps the canonical
+// path order regardless of which page delivered a file.
+export function sortReviewItems(accumulator: ReviewAccumulator): void {
+  const keyOf = (item: CodeViewItem<CommentMetadata>) =>
+    item.type === 'diff' ? `${item.fileDiff.name}\0${item.fileDiff.prevName ?? ''}` : item.id
+  const { items } = accumulator
+  const keys = new Map(items.map((item) => [item, keyOf(item)]))
+  if (items.every((item, index) => index === 0 || keys.get(items[index - 1]!)! <= keys.get(item)!)) {
+    return
+  }
+  items.sort((a, b) => {
+    const left = keys.get(a)!
+    const right = keys.get(b)!
+    return left < right ? -1 : left > right ? 1 : 0
+  })
+  const paths = new Set<string>()
+  items.forEach((item, fileOrder) => {
+    const file = accumulator.itemIdToFile.get(item.id)
+    if (file == null) return
+    file.fileOrder = fileOrder
+    if (file.path.length > 0) paths.add(file.path)
+  })
+  accumulator.paths = [...paths]
+}
+
 export function takePendingReviewItems(
   accumulator: ReviewAccumulator,
 ): CodeViewItem<CommentMetadata>[] {

@@ -616,7 +616,7 @@ test('repository invalidations refresh the review without remounting it', async 
   expect(await mountedViewer!.evaluate((element) => element.isConnected)).toBe(true)
 })
 
-test('scrolling near the review end appends pages without remounting CodeView', async ({
+test('review loads the next file in the background without remounting CodeView', async ({
   page,
   app,
 }) => {
@@ -636,7 +636,9 @@ new file mode 100644
 ${lines.map((line) => `+${line}`).join('\n')}
 `
   await page.route('**/api/v1/review?*', async (route) => {
-    const cursor = new URL(route.request().url()).searchParams.get('cursor')
+    const params = new URL(route.request().url()).searchParams
+    const cursor = params.get('cursor')
+    const second = cursor != null || params.get('selected') === 'untracked.txt'
     if (cursor != null) {
       markSecondPageRequested()
       await secondPageReady
@@ -645,15 +647,14 @@ ${lines.map((line) => `+${line}`).join('\n')}
       json: {
         generation: 7,
         identity: { scope: 'unstaged' },
-        patch:
-          cursor == null
-            ? patch('page-one.txt', [
-                'first review page',
-                ...Array.from({ length: 200 }, (_, index) => `review line ${index + 1}`),
-              ])
-            : patch('untracked.txt', ['second review page']),
+        patch: second
+          ? patch('untracked.txt', ['second review page'])
+          : patch('page-one.txt', [
+              'first review page',
+              ...Array.from({ length: 200 }, (_, index) => `review line ${index + 1}`),
+            ]),
         supplements: [],
-        nextCursor: cursor == null ? 'next-page' : undefined,
+        nextCursor: second ? undefined : 'next-page',
       } satisfies ReviewResponse,
     })
   })
@@ -663,11 +664,12 @@ ${lines.map((line) => `+${line}`).join('\n')}
   await expect(page.getByText('first review page', { exact: true })).toBeVisible()
   const mountedViewer = await viewer.elementHandle()
   expect(mountedViewer).not.toBeNull()
-  const scroller = page.locator('.cv-scrollbar')
-  await scroller.hover()
-  await page.mouse.wheel(0, 10_000)
   await secondPageRequested
   releaseSecondPage()
+  await page
+    .locator('#gitna-unstaged-tree__tree')
+    .getByRole('treeitem', { name: 'untracked.txt', exact: true })
+    .click()
   await expect(page.getByText('second review page', { exact: true })).toBeVisible()
   expect(await mountedViewer!.evaluate((element) => element.isConnected)).toBe(true)
 })
@@ -698,6 +700,44 @@ test('selecting a change beyond the first review page loads it immediately', asy
 
   await expect(page.getByText('page 29', { exact: true })).toBeVisible()
   expect(await mountedViewer!.evaluate((element) => element.isConnected)).toBe(true)
+})
+
+test('the first review request carries a few files and the rest load in the background', async ({
+  page,
+  app,
+}) => {
+  for (let index = 0; index < 30; index += 1) {
+    writeFileSync(
+      join(app.repo, `zz-page-${index.toString().padStart(2, '0')}.txt`),
+      `page ${index}\n`,
+    )
+  }
+  const requests: { lead: string | null; cursor: string | null; files: number }[] = []
+  page.on('response', async (response) => {
+    const url = new URL(response.url())
+    if (!url.pathname.endsWith('/api/v1/review') || response.status() !== 200) return
+    const body = (await response.json()) as ReviewResponse
+    requests.push({
+      lead: url.searchParams.get('lead'),
+      cursor: url.searchParams.get('cursor'),
+      files: body.supplements.length + (body.patch.match(/^diff --git /gm)?.length ?? 0),
+    })
+  })
+
+  await page.goto(app.url)
+  await expect(page.locator('.code-view')).toBeVisible()
+  await expect.poll(() => requests.some((request) => request.cursor != null)).toBe(true)
+  expect(requests[0]).toEqual({ lead: '1', cursor: null, files: 5 })
+
+  const changesTree = page.locator('#gitna-unstaged-tree__tree')
+  await changesTree.locator('[data-file-tree-virtualized-scroll="true"]').evaluate((scroller) => {
+    scroller.scrollTop = scroller.scrollHeight
+    scroller.dispatchEvent(new Event('scroll'))
+  })
+  await changesTree.getByRole('treeitem', { name: 'zz-page-29.txt', exact: true }).click()
+  await expect(page.getByText('page 29', { exact: true })).toBeVisible()
+  await changesTree.getByRole('treeitem', { name: 'zz-page-28.txt', exact: true }).click()
+  await expect(page.getByText('page 28', { exact: true })).toBeVisible()
 })
 
 test('working files and staged or unstaged diffs navigate as one file', async ({ page, app }) => {
@@ -1483,8 +1523,10 @@ test('a stale folder switch cannot replace the current status or error', async (
 
   const replacementName = 'replacement-folder'
   const replacementTarget = join(dirname(app.repo), replacementName)
-  const replacement = page.waitForRequest((request) =>
-    request.url().endsWith('/api/v1/folder') && request.postData()?.includes(replacementName) === true,
+  const replacement = page.waitForRequest(
+    (request) =>
+      request.url().endsWith('/api/v1/folder') &&
+      request.postData()?.includes(replacementName) === true,
   )
   await pathInput.fill(replacementTarget)
   await page.getByRole('button', { name: 'Switch folder' }).click()
