@@ -1,4 +1,4 @@
-import { isHomePath, resolveFolderHref } from './navigation'
+import { isHomePath } from './navigation'
 import type { FileContents } from '@pierre/diffs'
 import { EditStateManager, type EditorViewState } from '@pierre/diffs/edit'
 import { type CodeViewHandle, useWorkerPool } from '@pierre/diffs/react'
@@ -50,8 +50,14 @@ import { DraftComment } from '../features/conversations/draft-comment'
 import { relocateDraft } from '../features/conversations/draft-location'
 import { Thread } from '../features/conversations/thread'
 import { GlobalToastHost } from './connection-status'
-import { LoadingScreen, folderDisplayName } from './loading-screen'
-import { LoadingIndicator, useLoadingIndicatorVisibility } from '../components/ui/loading'
+import { folderDisplayName, LoadingScreen } from './loading-screen'
+import {
+  FOLDER_OPEN_LOADING_DELAY_MS,
+  FolderOpenDeadline,
+  LOADING_INDICATOR_DELAY_MS,
+  LoadingIndicator,
+  useLoadingIndicatorVisibility,
+} from '../components/ui/loading'
 import {
   markDestinationStartup,
   useFolderSwitch,
@@ -259,6 +265,8 @@ type WorkbenchProps = {
   onHomeNavigate?: (open: boolean) => void
   folderURL?: string
   folderPath?: string
+  openedAt?: number
+  onFolderSwitchCancellationChange?: (cancel: (() => void) | null) => void
   searchRequest?: number
   focusOnReady?: boolean
   onFolderNavigate?: (href: string, folderPath: string, signal?: AbortSignal) => Promise<void>
@@ -270,6 +278,8 @@ export function Workbench({
   onHomeNavigate,
   folderURL = window.location.href,
   folderPath,
+  openedAt,
+  onFolderSwitchCancellationChange,
   searchRequest = 0,
   focusOnReady = false,
   onFolderNavigate,
@@ -345,7 +355,9 @@ export function Workbench({
       return false
     }
   })
+  const [conversationsToggled, setConversationsToggled] = useState(false)
   const changeShowConversations = (enabled: boolean) => {
+    setConversationsToggled(true)
     setShowConversations(enabled)
     savePreference('gitna:conversations', String(enabled))
   }
@@ -401,9 +413,12 @@ export function Workbench({
   } | null>(null)
   const reviewRootRef = useRef<HTMLDivElement>(null)
   const destinationFocusRestored = useRef(false)
+  const destinationInteracted = useRef(false)
   useEffect(() => {
     if (!focusOnReady || destinationFocusRestored.current || repository.snapshot == null) return
-    reviewRootRef.current?.focus({ preventScroll: true })
+    if (!destinationInteracted.current && document.activeElement === document.body) {
+      reviewRootRef.current?.focus({ preventScroll: true })
+    }
     destinationFocusRestored.current = true
   }, [focusOnReady, repository.snapshot])
   const homeButtonRef = useRef<HTMLButtonElement>(null)
@@ -747,6 +762,7 @@ export function Workbench({
     reviewIdentity,
     setLargeFileWarning,
     setLoadState,
+    reviewAttempt,
     setReviewAttempt,
   } = useReviewTarget({
     draftOpen,
@@ -1198,32 +1214,18 @@ export function Workbench({
     setHomeSwitchError(null)
     setHomeOpen(true)
   }, [setHomeOpen])
-  const closeHome = useCallback(() => {
-    if (isHomePath(new URL(folderURL).pathname) && repository.snapshot != null) {
-      if (!confirmFolderDeparture()) return
-      restoreHomeFocusRef.current = true
-      void repository
-        .openFolder(repository.snapshot.root)
-        .then((result) => {
-          const target = resolveFolderHref(result.href, folderURL).href
-          if (onFolderNavigate != null) return onFolderNavigate(target, result.root)
-          else window.location.assign(target)
-        })
-        .catch((error: unknown) => {
-          setHomeSwitchError(error instanceof Error ? error.message : String(error))
-        })
-      return
-    }
+  const hideHome = useCallback(() => {
     restoreHomeFocusRef.current = true
     setHomeOpen(false)
-  }, [confirmFolderDeparture, folderURL, onFolderNavigate, repository, setHomeOpen])
+  }, [setHomeOpen])
   useEffect(() => {
     if (homeOpen || !restoreHomeFocusRef.current) return
     restoreHomeFocusRef.current = false
     homeButtonRef.current?.focus()
   }, [homeOpen])
   const {
-    folderSwitchTransition,
+    cancelFolderSwitch,
+    validatingFolder,
     openFolderInNewTab,
     pendingFolderSwitch,
     performFolderSwitch,
@@ -1231,7 +1233,7 @@ export function Workbench({
     setPendingFolderSwitch,
   } = useFolderSwitch({
     allowFolderNavigationRef,
-    closeHome,
+    closeHome: hideHome,
     colorMode,
     operationRef: folderSwitchOperationRef,
     getUnsavedCount,
@@ -1242,6 +1244,13 @@ export function Workbench({
     setHomeSwitchError,
     setReviewActionError,
   })
+  const closeHome = () => {
+    if (isHomePath(new URL(folderURL).pathname) && repository.snapshot != null) {
+      if (confirmFolderDeparture()) void performFolderSwitch(repository.snapshot.root, true)
+    } else {
+      hideHome()
+    }
+  }
   const closeRepositoryFiles = useCallback(
     (paths: readonly string[], closeComparison = false) => {
       const uniquePaths = [...new Set(paths)].filter((path) =>
@@ -1647,12 +1656,13 @@ export function Workbench({
         ? undefined
         : {
             model: conversationsModel,
+            initial: !conversationsToggled,
             onOpen: (conversation: Conversation) => {
               setFileTreeOverlayOpen(false)
               void openConversation(conversation)
             },
           },
-    [conversationsModel, openConversation],
+    [conversationsModel, conversationsToggled, openConversation],
   )
   const paletteCommands = useMemo(
     () =>
@@ -1713,7 +1723,14 @@ export function Workbench({
 
   const untitledSaveBudget =
     pendingUntitledSaveAs == null ? undefined : repository.draftMaxBytes(pendingUntitledSaveAs)
-  const startupLoading = repository.snapshot == null && repository.error == null
+  const [retryingFolder, setRetryingFolder] = useState(false)
+  const deadline = retryingFolder || openedAt == null ? undefined : openedAt + FOLDER_OPEN_LOADING_DELAY_MS
+  const startupLoading = openedAt == null && repository.snapshot == null && repository.error == null
+  const snapshotAt = repository.firstSnapshotAt
+  const paneDeadline =
+    deadline != null && snapshotAt != null && snapshotAt >= deadline
+      ? snapshotAt + LOADING_INDICATOR_DELAY_MS
+      : deadline
   const readyToPreload = repository.snapshot != null
   useEffect(() => {
     if (!readyToPreload || typeof window.requestIdleCallback !== 'function') return
@@ -1732,16 +1749,19 @@ export function Workbench({
       window.cancelIdleCallback(idle)
     }
   }, [readyToPreload])
-  const loadingPath = startupLoading
-    ? decodeURIComponent(window.location.pathname.split('/').filter(Boolean).at(-1) ?? 'folder')
-    : null
+  useEffect(() => {
+    onFolderSwitchCancellationChange?.(cancelFolderSwitch)
+    return () => onFolderSwitchCancellationChange?.(null)
+  }, [cancelFolderSwitch, onFolderSwitchCancellationChange])
 
   return (
-    <>
+    <FolderOpenDeadline.Provider value={paneDeadline}>
       <div
-        aria-hidden={startupLoading || folderSwitchTransition != null || undefined}
+        aria-hidden={startupLoading || undefined}
         className="contents"
-        inert={startupLoading || folderSwitchTransition != null || undefined}
+        inert={startupLoading || undefined}
+        onPointerDownCapture={() => { destinationInteracted.current = true }}
+        onKeyDownCapture={() => { destinationInteracted.current = true }}
       >
         <ReviewGrid containerRef={reviewRootRef} sidebarVisible={sidebarVisible}>
           {!homeOpen && (
@@ -1815,7 +1835,7 @@ export function Workbench({
           <div
             aria-hidden={homeOpen || undefined}
             className={homeOpen ? 'hidden' : 'contents'}
-            inert={homeOpen || undefined}
+            inert={homeOpen || validatingFolder || undefined}
           >
             {themesHydrated && (
               <Sidebar
@@ -1893,8 +1913,24 @@ export function Workbench({
                     />
                   </div>
                 )}
-                {repository.snapshot == null ||
-                (nativePath != null && reviewData == null) ? null : repository.snapshot.repository ===
+                {repository.snapshot == null ? (
+                  repository.error != null ? (
+                    <CenteredStatus
+                      className="h-full"
+                      error
+                      title="Couldn’t load folder"
+                      message={repository.error}
+                      onRetry={() => {
+                        setRetryingFolder(true)
+                        void repository.refreshCurrentFolder()
+                      }}
+                    />
+                  ) : (
+                    <LoadingIndicator deadline={deadline}>
+                      <CenteredStatus className="h-full" title="Loading repository…" />
+                    </LoadingIndicator>
+                  )
+                ) : nativePath != null && reviewData == null ? null : repository.snapshot.repository ===
                     false && target == null ? (
                   <FolderEmptyState />
                 ) : surfaceState === 'ready' &&
@@ -2096,6 +2132,13 @@ export function Workbench({
                 ) : (
                   <div className="grid h-full min-h-0 [&>*]:h-full">
                     <ReviewStatus
+                      deadline={
+                        reviewAttempt === 0 &&
+                        repository.selection == null &&
+                        (reviewScope === 'staged' || reviewScope === 'unstaged')
+                          ? paneDeadline
+                          : undefined
+                      }
                       operation={target?.key}
                       contentKind={target?.filePath == null ? 'diff' : 'file'}
                       errorMessage={
@@ -2377,15 +2420,12 @@ export function Workbench({
           />
         )}
       </div>
-      {loadingPath != null && <LoadingScreen path={loadingPath} />}
-      {folderSwitchTransition != null && (
+      {startupLoading && (
         <LoadingScreen
-          key={folderSwitchTransition.id}
-          path={folderSwitchTransition.path}
-          startedAt={folderSwitchTransition.startedAt}
+          path={decodeURIComponent(window.location.pathname.split('/').filter(Boolean).at(-1) ?? 'folder')}
         />
       )}
-    </>
+    </FolderOpenDeadline.Provider>
   )
 }
 

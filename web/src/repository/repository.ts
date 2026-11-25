@@ -386,6 +386,9 @@ export class GitnaRepository {
     return this.connectionState === 'connected'
   }
 
+  validatingFolder = false
+  firstSnapshotAt: number | null = null
+
   getActionDisabledReason(policy: 'backend' | 'open-folder' = 'backend'): string | null {
     if (this.disposed) return 'This repository view is closed. Reopen Gitna to continue.'
     if (this.busy) {
@@ -395,6 +398,7 @@ export class GitnaRepository {
         : `Another operation is in progress (${label}). Wait for it to finish.`
     }
     if (policy === 'open-folder') return null
+    if (this.validatingFolder) return 'Wait for the folder switch to finish.'
     switch (this.connectionState) {
       case 'connected':
         return null
@@ -469,6 +473,7 @@ export class GitnaRepository {
           const previousGeneration = this.generation
           if (next.generation > this.generation) {
             this.generation = next.generation
+            if (this.snapshot == null) this.firstSnapshotAt = performance.now()
             this.snapshot = next
             const effectiveFileMembershipRefresh = strongerFileMembershipRefresh(
               requestedFileMembershipRefresh,

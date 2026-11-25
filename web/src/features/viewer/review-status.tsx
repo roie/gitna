@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import type { ViewerLoadState } from '@/lib/review-types'
 
 interface ReviewStatusProps {
+  deadline?: number
   operation?: unknown
   contentKind?: 'diff' | 'file'
   errorMessage: string | null
@@ -18,6 +19,7 @@ interface ReviewStatusProps {
 
 export function ReviewStatus({
   operation,
+  deadline,
   contentKind = 'diff',
   errorMessage,
   onRetry,
@@ -26,7 +28,7 @@ export function ReviewStatus({
   state,
 }: ReviewStatusProps) {
   const isError = state === 'error'
-  const loadingVisible = useLoadingIndicatorVisibility(!isError, operation, undefined, isError)
+  const loadingVisible = useLoadingIndicatorVisibility(!isError, operation, undefined, isError, deadline)
   if (isError && suppressError) return null
   const fileContent = contentKind === 'file'
   const title = isError

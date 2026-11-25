@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui/button'
-import { LoadingIndicator } from '../components/ui/loading'
-import { CenteredStatus } from '../features/viewer/review-status'
 import { Confirm } from '../components/modal'
 import { message, type PendingConfirm } from '../components/tree-section'
 import { Conversations, type ConversationsPane } from '../features/conversations/conversations'
@@ -326,24 +324,7 @@ function PanesInner({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [snapshot?.repository])
 
-  if (snapshot == null) {
-    return (
-      <div className="grid h-full min-h-0">
-        {repository.error != null ? (
-          <CenteredStatus
-            title="Couldn’t load folder"
-            message={repository.error}
-            error
-            onRetry={() => void repository.refreshCurrentFolder()}
-          />
-        ) : (
-          <LoadingIndicator>
-            <CenteredStatus title="Loading repository…" />
-          </LoadingIndicator>
-        )}
-      </div>
-    )
-  }
+  if (snapshot == null) return null
 
   return (
     <section

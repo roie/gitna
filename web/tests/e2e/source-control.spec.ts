@@ -1332,8 +1332,9 @@ test('a delayed destination snapshot restores focus when the workbench becomes u
   try {
     await page.getByRole('combobox', { name: 'Folder path' }).fill(folder)
     await page.getByRole('button', { name: 'Switch folder' }).click()
-    await expect(page.getByRole('heading', { name: 'Opening focus-destination', exact: true })).toBeVisible()
-    await expect(page).toHaveURL(app.url)
+    await expect(page).toHaveURL(/focus-destination\/$/)
+    await expect(page.getByRole('combobox', { name: 'Folder path' })).toHaveValue(folder)
+    await expect(page.locator('[data-folder-loading]')).toHaveCount(0)
   } finally {
     release()
   }
@@ -1475,35 +1476,21 @@ test('a stale folder switch cannot replace the current status or error', async (
 
   await pathInput.fill(target)
   await page.getByRole('button', { name: 'Switch folder' }).click()
-  const opening = page.getByRole('heading', { name: `Opening ${longName}`, exact: true })
-  await expect(opening).toBeVisible()
-  await expect(opening).toHaveCSS('text-overflow', 'ellipsis')
-  await expect(page.locator('[data-folder-loading]')).toHaveCount(1)
+  await expect(page.locator('[data-folder-loading]')).toHaveCount(0)
   await expect(page).toHaveTitle(originalTitle)
   expect(transitionVisibleAtRequest).toBe(false)
   await expect.poll(() => startupRecordedBeforeRequest).toBe(true)
 
-  // A newer programmatic switch aborts the stale request and owns restoration.
-  // Programmatic submission is intentional here because the old workbench is
-  // correctly inert to user input while the transition is visible.
   const replacementName = 'replacement-folder'
   const replacementTarget = join(dirname(app.repo), replacementName)
-  await page.evaluate((path) => {
-    const input = document.querySelector<HTMLInputElement>('[aria-label="Folder path"]')!
-    const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
-    descriptor?.set?.call(input, path)
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-  }, replacementTarget)
-  await page.waitForTimeout(0)
-  await page.evaluate(() =>
-    document.querySelector<HTMLInputElement>('[aria-label="Folder path"]')?.form?.requestSubmit(),
+  const replacement = page.waitForRequest((request) =>
+    request.url().endsWith('/api/v1/folder') && request.postData()?.includes(replacementName) === true,
   )
-  const replacement = page.getByRole('heading', { name: `Opening ${replacementName}`, exact: true })
-  await expect(replacement).toBeVisible()
-  await expect(opening).toHaveCount(0)
-
+  await pathInput.fill(replacementTarget)
+  await page.getByRole('button', { name: 'Switch folder' }).click()
+  await replacement
   releaseRequest()
-  await expect(replacement).toHaveCount(0)
+  await expect(page.locator('[data-folder-loading]')).toHaveCount(0)
   await expect(page).toHaveTitle(originalTitle)
   await expect(page.getByRole('button', { name: 'Switch folder' })).toBeFocused()
   await expect(page.getByRole('alert')).toContainText(

@@ -1,4 +1,4 @@
-import { LoadingIndicator } from '../../components/ui/loading'
+import { LoadingIndicator, useFolderOpenDeadline } from '../../components/ui/loading'
 import { CenteredStatus } from '../viewer/review-status'
 import { IconComment, IconFilter } from '@pierre/icons'
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
@@ -19,6 +19,7 @@ import { Header } from '../../components/ui/header'
 
 export interface ConversationsPane {
   model: ConversationsModel
+  initial: boolean
   onOpen: (conversation: Conversation) => void
 }
 
@@ -52,7 +53,7 @@ function conversationSections(
 }
 
 export function Conversations({
-  conversations: { model, onOpen },
+  conversations: { initial, model, onOpen },
   open,
   onOpenChange,
 }: {
@@ -64,6 +65,8 @@ export function Conversations({
     useCallback((listener: () => void) => model.subscribe(listener), [model]),
     () => model.version,
   )
+  const [retrying, setRetrying] = useState(false)
+  const initialDeadline = useFolderOpenDeadline(initial && !model.listLoaded && !retrying)
   const list = model.list()
   const [filter, setFilter] = useState<'open' | 'resolved'>('open')
   const openCount = list.filter(({ status }) => status === 'open').length
@@ -108,6 +111,7 @@ export function Conversations({
       {open && (
         <div className="relative min-h-0 flex-1">
           <LoadingIndicator
+            deadline={initialDeadline}
             pending={model.listPending}
             settled={!model.listPending && model.error != null}
             operation={model}
@@ -123,7 +127,10 @@ export function Conversations({
               title="Couldn’t load conversations"
               message={model.error}
               error
-              onRetry={() => void model.load()}
+              onRetry={() => {
+                setRetrying(true)
+                void model.load()
+              }}
             />
           )}
           {model.listLoaded && (

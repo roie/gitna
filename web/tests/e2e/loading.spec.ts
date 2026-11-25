@@ -97,6 +97,228 @@ test('a folder snapshot failure can retry the folder load', async ({ page, app }
   }
 })
 
+async function switchAway(page: Page, repo: string) {
+  const dest = join(dirname(repo), 'deadline-source')
+  mkdirSync(dest)
+  const input = page.getByRole('combobox', { name: 'Folder path' })
+  await input.fill(dest)
+  await input.press('Enter')
+  await expect(page).toHaveURL(/deadline-source\/$/)
+}
+
+test('a late Graph pane uses the folder acceptance deadline', async ({ page, app }) => {
+  await page.goto(app.url)
+  const disclosure = page.locator('button[data-section="graph"]')
+  await expect(disclosure).toBeVisible()
+  if ((await disclosure.getAttribute('aria-expanded')) === 'true') await disclosure.click()
+  await expect(disclosure).toHaveAttribute('aria-expanded', 'false')
+  await switchAway(page, app.repo)
+  const graph = await hold(page, `${new URL('api/v1/graph', app.url).href}?*`)
+  try {
+    await pause(page)
+    await page.goBack()
+    const route = await graph.request
+    const status = page.getByRole('heading', { name: 'Loading graph…' })
+    await expect(disclosure).toHaveAttribute('aria-expanded', 'false')
+    await page.clock.runFor(600)
+    await disclosure.click()
+    await page.clock.runFor(199)
+    await expect(status).toHaveCount(0)
+    await page.clock.runFor(2)
+    await expect(status).toBeVisible()
+    await route.continue()
+  } finally {
+    graph.release()
+  }
+})
+
+test('a slow snapshot gets one status before the pane grace period', async ({ page, app }) => {
+  await page.goto(app.url)
+  const disclosure = page.locator('button[data-section="graph"]')
+  await switchAway(page, app.repo)
+  const snapshot = await hold(page, new URL('api/v1/snapshot', app.url).href)
+  const graph = await hold(page, `${new URL('api/v1/graph', app.url).href}?*`)
+  try {
+    await pause(page)
+    await page.goBack()
+    const route = await snapshot.request
+    const folderStatus = page.getByRole('heading', { name: 'Loading repository…' })
+    const graphStatus = page.getByRole('heading', { name: 'Loading graph…' })
+    await page.clock.runFor(801)
+    await expect(folderStatus).toBeVisible()
+    await expect(page.locator('section[role=status]:visible')).toHaveCount(1)
+    await route.continue()
+    snapshot.release()
+    const graphRoute = await graph.request
+    await expect(disclosure).toBeVisible()
+    if ((await disclosure.getAttribute('aria-expanded')) === 'false') await disclosure.click()
+    await expect(folderStatus).toHaveCount(0)
+    await page.clock.runFor(199)
+    await expect(graphStatus).toHaveCount(0)
+    await page.clock.runFor(2)
+    await expect(graphStatus).toBeVisible()
+    await graphRoute.continue()
+  } finally {
+    snapshot.release()
+    graph.release()
+  }
+})
+
+test('Stage cannot submit while the destination snapshot is pending', async ({ page, app }) => {
+  const initial = join(dirname(app.repo), 'stage-source')
+  mkdirSync(initial)
+  await page.goto(app.url)
+  const input = page.getByRole('combobox', { name: 'Folder path' })
+  await input.fill(initial)
+  await input.press('Enter')
+  await expect(page).toHaveURL(/stage-source\/$/)
+  const snapshot = await hold(page, new URL('api/v1/snapshot', app.url).href)
+  const stage = page.getByRole('button', { name: 'Stage file modified.txt', exact: true })
+  const stagedRequests: string[] = []
+  page.on('request', (request) => {
+    if (new URL(request.url()).searchParams.get('op') === 'stage') stagedRequests.push(request.url())
+  })
+  try {
+    await input.fill(app.repo)
+    await input.press('Enter')
+    const route = await snapshot.request
+    await expect(page).toHaveURL(app.url)
+    await expect(stage).toHaveCount(0)
+    expect(stagedRequests).toEqual([])
+    await route.continue()
+    snapshot.release()
+    await stage.click()
+    await expect.poll(() => stagedRequests).toEqual([new URL('api/v1/operations?op=stage', app.url).href])
+  } finally {
+    snapshot.release()
+  }
+})
+
+test('validation locks editing and mutations but Back to Home cancels the switch', async ({ page, app }) => {
+  const dest = join(dirname(app.repo), 'validation-destination')
+  mkdirSync(dest)
+  await page.goto(app.url)
+  await page.getByRole('button', { name: 'Open Gitna Home' }).click()
+  const home = page.url()
+  await page.getByRole('button', { name: /^Back to / }).click()
+  await openFile(page, 'modified.txt')
+  const editor = page.getByRole('textbox', { name: 'modified.txt', exact: true })
+  const pending = await hold(page, '**/api/v1/folder', 'POST')
+  const mutations: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/api/v1/operations')) mutations.push(request.url())
+  })
+  try {
+    const input = page.getByRole('combobox', { name: 'Folder path' })
+    await input.fill(dest)
+    await input.press('Enter')
+    const request = await pending.request
+    expect(page.url()).not.toBe(home)
+    const lockedEditor = page.getByRole('textbox', { name: 'modified.txt', exact: true, includeHidden: true })
+    await expect.poll(() => lockedEditor.evaluate((element) => {
+      let current: Element | null = element
+      while (current != null) {
+        if (current.closest('[inert]') != null) return true
+        const root = current.getRootNode()
+        current = root instanceof ShadowRoot ? root.host : null
+      }
+      return false
+    })).toBe(true)
+    await page.keyboard.insertText('must not enter editor')
+    await page.keyboard.press('Control+s')
+    expect(mutations).toEqual([])
+    await expect(page.getByRole('button', { name: 'Open Gitna Home' })).toBeEnabled()
+    await page.goBack()
+    await expect(page).toHaveURL(home)
+    await request.continue().catch(() => undefined)
+    pending.release()
+    await page.getByRole('button', { name: /^Back to / }).click()
+    await expect(editor).toBeVisible()
+    await expect(editor).not.toContainText('must not enter editor')
+    await expect(input).toHaveValue(app.repo)
+  } finally {
+    pending.release()
+  }
+})
+
+test('typing in destination chrome before snapshot prevents focus stealing', async ({ page, app }) => {
+  const dest = join(dirname(app.repo), 'focus-before-snapshot')
+  mkdirSync(dest)
+  await page.goto(app.url)
+  const input = page.getByRole('combobox', { name: 'Folder path' })
+  await expect(input).toHaveValue(app.repo)
+  const pending = await hold(page, '**/focus-before-snapshot/api/v1/snapshot')
+  try {
+    await input.fill(dest)
+    await input.press('Enter')
+    const route = await pending.request
+    await expect(input).toHaveValue(dest)
+    await input.press('End')
+    await input.pressSequentially('/typed')
+    await expect(input).toBeFocused()
+    await route.continue()
+    pending.release()
+    await expect(page.getByRole('button', { name: 'Refresh Explorer' })).toBeEnabled()
+    await expect(input).toBeFocused()
+    await expect(input).toHaveValue(`${dest}/typed`)
+  } finally {
+    pending.release()
+  }
+})
+
+test('three rapid switches accept only the newest folder and ignore the old refresh', async ({ page, app }) => {
+  const folders = ['rapid-a', 'rapid-b', 'rapid-c'].map((name) => join(dirname(app.repo), name))
+  for (const folder of folders) {
+    mkdirSync(folder)
+    writeFileSync(join(folder, `${folder.at(-1)}-only.txt`), 'destination\n')
+  }
+  await page.goto(app.url)
+  const refresh = page.getByRole('button', { name: 'Refresh Graph' })
+  await expect(refresh).toBeEnabled()
+  const graph = await hold(page, '**/api/v1/graph?*')
+  const validations = new Map<string, Route>()
+  let releaseValidation!: () => void
+  const waiting = new Promise<void>((resolve) => { releaseValidation = resolve })
+  await page.route('**/api/v1/folder', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    validations.set(route.request().postDataJSON().path, route)
+    await waiting
+  })
+  try {
+    await refresh.click()
+    const oldGraph = await graph.request
+    await pause(page)
+    const input = page.getByRole('combobox', { name: 'Folder path' })
+    const requests = folders.map((folder) => page.waitForRequest((request) =>
+      request.url().endsWith('/api/v1/folder') && request.postDataJSON()?.path === folder,
+    ))
+    for (const [index, folder] of folders.entries()) {
+      await input.fill(folder)
+      await input.press('Enter')
+      await requests[index]
+      await page.clock.runFor(30)
+    }
+    await expect.poll(() => validations.size).toBe(3)
+    const newest = folders[2]!
+    await validations.get(newest)!.continue()
+    await expect(page).toHaveURL(/rapid-c\/$/)
+    await expect(input).toHaveValue(newest)
+    await validations.get(folders[0]!)!.continue().catch(() => undefined)
+    await validations.get(folders[1]!)!.continue().catch(() => undefined)
+    await oldGraph.continue().catch(() => undefined)
+    graph.release()
+    await expect(page).toHaveTitle('rapid-c - Gitna')
+    const explorer = page.locator('button[data-section="repository"]')
+    if ((await explorer.getAttribute('aria-expanded')) === 'false') await explorer.click()
+    await page.clock.runFor(100)
+    await expect(page.getByRole('treeitem', { name: 'c-only.txt' })).toBeVisible()
+    await expect(page.getByRole('treeitem', { name: /[ab]-only\.txt|modified\.txt/ })).toHaveCount(0)
+  } finally {
+    graph.release()
+    releaseValidation()
+  }
+})
+
 async function pause(page: Page) {
   const time = new Date()
   await page.clock.install({ time })
@@ -576,7 +798,7 @@ for (const speed of ['fast', 'slow'] as const) {
     }
   })
 
-  test(`folder switch retains the workbench through the destination snapshot (${speed})`, async ({
+  test(`folder switch shows destination chrome before its snapshot (${speed})`, async ({
     page,
     app,
   }) => {
@@ -587,22 +809,28 @@ for (const speed of ['fast', 'slow'] as const) {
     await expect(input).toHaveValue(app.repo)
     await input.fill(folder)
     const pending = await hold(page, '**/api/v1/snapshot')
-    const status = page.getByRole('heading', { name: 'Opening destination', exact: true })
+    const status = page.getByRole('heading', { name: 'Loading repository…', exact: true })
     const review = page.locator('[aria-label="Review"]')
     try {
       await pause(page)
       const box = await review.boundingBox()
       await input.press('Enter')
       const route = await pending.request
-      await checkThreshold(page, status, slow)
-      expect(await review.boundingBox()).toEqual(box)
-      await expect(page.locator('[data-folder-loading]')).toHaveCount(slow ? 1 : 0)
-      expect(page.url()).toBe(app.url)
-      await route.continue()
-      pending.release()
       await expect.poll(() => page.url()).not.toBe(app.url)
       await expect(input).toHaveValue(folder)
+      await page.clock.runFor(slow ? 799 : 100)
       await expect(status).toHaveCount(0)
+      if (slow) {
+        await page.clock.runFor(2)
+        await expect(status).toBeVisible()
+        await expect(page.locator('section[role=status]:visible')).toHaveCount(1)
+      }
+      expect(await review.boundingBox()).toEqual(box)
+      await expect(page.locator('[data-folder-loading]')).toHaveCount(0)
+      await route.continue()
+      pending.release()
+      await expect(status).toHaveCount(0)
+      await expect(page.getByText('Loading files…')).toHaveCount(0)
     } finally {
       pending.release()
     }

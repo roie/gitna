@@ -31,7 +31,7 @@ import {
   TooltipTrigger,
 } from '../../components/ui/tooltip'
 import { cn } from '../../lib/cn'
-import { LoadingIndicator, useLoadingIndicator } from '../../components/ui/loading'
+import { LoadingIndicator, useFolderOpenDeadline, useLoadingIndicator } from '../../components/ui/loading'
 import {
   graphRangeExtractor,
   nextGraphFocusIndex,
@@ -151,6 +151,7 @@ export function Graph({
   })
   const virtualItems = virtualizer.getVirtualItems()
   const graphCount = repository.graphTotal == null ? null : `${repository.graphTotal}`
+  const initialDeadline = useFolderOpenDeadline(!repository.graphLoaded)
   const graphRefreshing = repository.graphLoading || repository.graphCountLoading
   const graphSetSize =
     repository.graphTotal ?? (repository.graphHasMore ? -1 : repository.graphRows.length)
@@ -453,6 +454,7 @@ export function Graph({
               })}
             </div>
             <LoadingIndicator
+              deadline={initialDeadline}
               pending={!repository.graphLoaded}
               settled={repository.graphLoaded || repository.graphError != null}
             >

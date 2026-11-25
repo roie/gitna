@@ -119,7 +119,6 @@ function LocalFolderForm({
   recentFolders?: readonly Folder[]
 }) {
   const [path, setPath] = useState(initialPath)
-  const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [folderAction, setFolderAction] = useState<string | null>(null)
@@ -185,7 +184,6 @@ function LocalFolderForm({
       return
     }
     setPath(targetPath)
-    setPending(true)
     setError(null)
     setSuggestionsOpen(false)
     setActiveIndex(-1)
@@ -193,7 +191,6 @@ function LocalFolderForm({
       .catch((reason: unknown) => {
         setError(reason instanceof Error ? reason.message : String(reason))
       })
-      .finally(() => setPending(false))
   }
 
   return (
@@ -233,7 +230,6 @@ function LocalFolderForm({
         aria-invalid={error != null}
         autoComplete="off"
         className="focus:text-primary block field-sizing-content h-9 min-w-[24ch] w-full rounded-md text-sm focus-visible:outline-none aria-invalid:text-destructive md:w-auto"
-        disabled={pending}
         spellCheck={false}
         title={error ?? initialPath}
         value={path}
@@ -286,7 +282,7 @@ function LocalFolderForm({
           variant="ghost"
           size="icon-md"
           aria-label="Switch folder"
-          disabled={pending || openFolderDisabledReason != null}
+          disabled={openFolderDisabledReason != null}
           title={openFolderDisabledReason ?? 'Switch folder'}
           className="text-primary"
         >
@@ -339,7 +335,7 @@ function LocalFolderForm({
                     role="option"
                     aria-selected={index === activeIndex}
                     className="min-w-0 flex-1 cursor-pointer px-2 py-2 text-left outline-none"
-                    disabled={pending || actionPending || openFolderDisabledReason != null}
+                    disabled={actionPending || openFolderDisabledReason != null}
                     title={openFolderDisabledReason ?? undefined}
                     onClick={() => switchFolder(folder.path)}
                   >
@@ -362,7 +358,7 @@ function LocalFolderForm({
                             className="size-8"
                             aria-label={`Open ${folder.name} in new tab`}
                             disabled={
-                              pending || folderAction != null || openFolderDisabledReason != null
+                              folderAction != null || openFolderDisabledReason != null
                             }
                             title={openFolderDisabledReason ?? undefined}
                             onMouseDown={(event) => event.preventDefault()}
@@ -384,7 +380,7 @@ function LocalFolderForm({
                             className="size-8 hover:text-destructive"
                             aria-label={`Remove ${folder.name} from recent folders`}
                             disabled={
-                              pending || folderAction != null || backendDisabledReason != null
+                              folderAction != null || backendDisabledReason != null
                             }
                             title={backendDisabledReason ?? undefined}
                             onMouseDown={(event) => event.preventDefault()}

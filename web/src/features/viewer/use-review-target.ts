@@ -497,6 +497,7 @@ export function useReviewTarget({
     reviewIdentity,
     setLargeFileWarning,
     setLoadState,
+    reviewAttempt,
     setReviewAttempt,
   }
 }

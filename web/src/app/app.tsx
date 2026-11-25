@@ -9,6 +9,7 @@ type ReviewUI = typeof import('./workbench').Workbench
 
 type Destination = {
   folderURL: string
+  openedAt?: number
   folderPath?: string
   prepared?: ReturnType<typeof createFolderRepository>
   disconnect?: () => void
@@ -22,11 +23,15 @@ export function App({
   initialDestination: Destination
 }) {
   const [searchRequest, setSearchRequest] = useState(0)
-  const [{ folderURL, folderPath, prepared, disconnect }, setDestination] =
+  const [{ folderURL, folderPath, openedAt, prepared, disconnect }, setDestination] =
     useState<Destination>(initialDestination)
   const [homeOpen, setHomeOpen] = useState(isHomePath(window.location.pathname))
   const activeFolderURL = useRef(folderURL)
   const [focusFolderOnReady, setFocusFolderOnReady] = useState(false)
+  const cancelFolderSwitch = useRef<(() => void) | null>(null)
+  const registerFolderSwitchCancellation = useCallback((cancel: (() => void) | null) => {
+    cancelFolderSwitch.current = cancel
+  }, [])
   const navigationGuard = useRef<(() => boolean) | null>(null)
   const historyIndex = useRef<number>(window.history.state?.gitnaFolderIndex ?? 0)
   const historyHref = useRef(window.location.href)
@@ -38,11 +43,8 @@ export function App({
     const target = new URL(href, window.location.href)
     target.hash = ''
     if (target.origin !== window.location.origin) throw new Error('Invalid folder origin')
-    const source = activeFolderURL.current
-    const prepared = createFolderRepository(target.href)
-    await prepared.refreshCurrentFolder()
-    if (signal?.aborted || source !== activeFolderURL.current) return
-    if (prepared.snapshot == null) throw new Error(prepared.error ?? 'Could not open folder')
+    if (signal?.aborted) return
+    const openedAt = performance.now()
     window.history.pushState(
       {
         gitnaFolderIndex: ++historyIndex.current,
@@ -57,10 +59,13 @@ export function App({
     setHomeOpen(false)
     setFocusFolderOnReady(true)
     setSearchRequest(0)
-    setDestination({ folderURL: target.href, folderPath, prepared })
+    const prepared = createFolderRepository(target.href)
+    void prepared.refreshCurrentFolder()
+    setDestination({ folderURL: target.href, folderPath, openedAt, prepared })
   }, [])
 
   const navigateHome = useCallback((open: boolean) => {
+    cancelFolderSwitch.current?.()
     const target = open
       ? new URL(
           isHomePath(new URL(activeFolderURL.current).pathname) ? './' : '../',
@@ -91,6 +96,7 @@ export function App({
       '',
     )
     const onPopState = (event: PopStateEvent) => {
+      cancelFolderSwitch.current?.()
       const nextIndex: unknown = event.state?.gitnaFolderIndex
       if (restoringHistory.current) {
         if (nextIndex === historyIndex.current && window.location.href === historyHref.current) {
@@ -125,7 +131,11 @@ export function App({
       setHomeOpen(isHome)
       setFocusFolderOnReady(true)
       setSearchRequest(0)
-      setDestination({ folderURL: destination.href, folderPath: event.state?.gitnaFolderPath })
+      setDestination({
+        folderURL: destination.href,
+        folderPath: event.state?.gitnaFolderPath,
+        openedAt: performance.now(),
+      })
     }
     const onHashChange = () => {
       if (restoringHistory.current || typeof window.history.state?.gitnaFolderIndex === 'number') {
@@ -176,10 +186,12 @@ export function App({
               onHomeNavigate={navigateHome}
               folderURL={folderURL}
               folderPath={folderPath}
+              openedAt={openedAt}
               searchRequest={searchRequest}
               focusOnReady={focusFolderOnReady}
               onFolderNavigate={navigateFolder}
               onNavigationGuardChange={registerNavigationGuard}
+              onFolderSwitchCancellationChange={registerFolderSwitchCancellation}
             />
           </RepositoryProvider>
           <div id="dark-mode-portal-container" className="dark" data-theme="dark" />

@@ -121,16 +121,21 @@ export function useFolderSwitch({
     path: string
     returnHome: boolean
   } | null>(null)
-  const [folderSwitchTransition, setFolderSwitchTransition] = useState<{
-    id: number
-    path: string
-    startedAt: number
-  } | null>(null)
+  const [validatingFolder, setValidatingFolder] = useState(false)
+  const cancelFolderSwitch = useCallback(() => {
+    const operation = folderSwitchOperationRef.current
+    if (operation == null) return
+    folderSwitchOperationRef.current = null
+    operation.controller.abort()
+    allowFolderNavigationRef.current = false
+    repository.validatingFolder = false
+    setValidatingFolder(false)
+  }, [allowFolderNavigationRef, folderSwitchOperationRef, repository])
   const nextFolderSwitchIDRef = useRef(0)
   const folderSwitchRestoreFocusRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
-    if (folderSwitchTransition != null) {
+    if (validatingFolder) {
       folderSwitchRestoreFocusRef.current = null
       return
     }
@@ -142,7 +147,7 @@ export function useFolderSwitch({
       target.focus()
     })
     return () => cancelAnimationFrame(frame)
-  }, [folderSwitchTransition])
+  }, [validatingFolder])
   const performFolderSwitch = useCallback(
     async (path: string, returnHome: boolean, restoreFocus?: HTMLElement | null) => {
       const reason = repository.getActionDisabledReason('open-folder')
@@ -161,7 +166,8 @@ export function useFolderSwitch({
         previousOperation?.previousFocus ??
         (document.activeElement instanceof HTMLElement ? document.activeElement : null)
       folderSwitchOperationRef.current = { controller, id, previousFocus }
-      setFolderSwitchTransition({ id, path, startedAt: performance.now() })
+      repository.validatingFolder = true
+      setValidatingFolder(true)
       const traceStartup = startupTraceEnabled()
       if (traceStartup) {
         try {
@@ -189,7 +195,8 @@ export function useFolderSwitch({
         ) {
           folderSwitchOperationRef.current = null
           folderSwitchRestoreFocusRef.current = previousFocus
-          setFolderSwitchTransition(null)
+          repository.validatingFolder = false
+          setValidatingFolder(false)
           setHomeOpen(false)
           try {
             sessionStorage.removeItem(switchStartupStorageKey)
@@ -206,7 +213,8 @@ export function useFolderSwitch({
         allowFolderNavigationRef.current = false
         folderSwitchOperationRef.current = null
         folderSwitchRestoreFocusRef.current = previousFocus
-        setFolderSwitchTransition(null)
+        repository.validatingFolder = false
+        setValidatingFolder(false)
         if (traceStartup) {
           try {
             sessionStorage.removeItem(switchStartupStorageKey)
@@ -268,10 +276,12 @@ export function useFolderSwitch({
         return
       }
       if (path === repository.snapshot?.root) {
+        cancelFolderSwitch()
         if (returnHome) closeHome()
         return
       }
       if (getUnsavedCount() > 0) {
+        cancelFolderSwitch()
         setPendingFolderSwitch({
           focusTarget:
             document.activeElement instanceof HTMLElement ? document.activeElement : null,
@@ -283,6 +293,7 @@ export function useFolderSwitch({
       await performFolderSwitch(path, returnHome)
     },
     [
+      cancelFolderSwitch,
       closeHome,
       getUnsavedCount,
       performFolderSwitch,
@@ -293,7 +304,8 @@ export function useFolderSwitch({
   )
 
   return {
-    folderSwitchTransition,
+    cancelFolderSwitch,
+    validatingFolder,
     openFolderInNewTab,
     pendingFolderSwitch,
     performFolderSwitch,
