@@ -22,7 +22,7 @@ import {
 
 import { WorkbenchHeader } from './workbench-header'
 import { Sidebar } from './sidebar'
-import { CenteredStatus } from '@/components/ui/centered-status'
+import { Status } from '@/components/ui/status'
 import { ReviewStatus } from '../features/viewer/review-status'
 import { useViewSettings } from '../features/viewer/use-view-settings'
 import {
@@ -1916,7 +1916,7 @@ export function Workbench({
                 )}
                 {repository.snapshot == null ? (
                   repository.error != null ? (
-                    <CenteredStatus
+                    <Status
                       className="h-full"
                       error
                       title="Couldn’t load folder"
@@ -1928,7 +1928,7 @@ export function Workbench({
                     />
                   ) : (
                     <LoadingIndicator deadline={deadline}>
-                      <CenteredStatus className="h-full" title="Loading repository…" />
+                      <Status className="h-full" title="Loading repository…" />
                     </LoadingIndicator>
                   )
                 ) : nativePath != null && reviewData == null ? null : repository.snapshot.repository ===
@@ -2092,7 +2092,7 @@ export function Workbench({
                           )}
                           <div className="relative min-h-0 flex-1">
                             {markdownLoadingVisible && (
-                              <CenteredStatus
+                              <Status
                                 title="Rendering Markdown…"
                                 message="Preparing the Markdown preview."
                                 className="pointer-events-none absolute inset-0 z-10 bg-background"
@@ -2248,7 +2248,7 @@ export function Workbench({
           <Suspense
             fallback={
               <LoadingIndicator pending={commandPaletteOpen}>
-                <CenteredStatus
+                <Status
                   title="Opening command palette…"
                   message="Preparing commands and search."
                   className="pointer-events-none fixed inset-0 z-50"

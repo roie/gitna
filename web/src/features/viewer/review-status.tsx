@@ -1,5 +1,5 @@
 // Modified by Gitna: retain local file/review loading, retry and size-consent states.
-import { CenteredStatus } from '@/components/ui/centered-status'
+import { Status } from '@/components/ui/status'
 import { useLoadingIndicatorVisibility } from '@/components/ui/loading'
 import type { ViewerLoadState } from '@/lib/review-types'
 
@@ -60,7 +60,7 @@ export function ReviewStatus({
           : 'Reading the patch and showing files as they arrive…'
 
   return (
-    <CenteredStatus
+    <Status
       title={title}
       message={message}
       error={isError}

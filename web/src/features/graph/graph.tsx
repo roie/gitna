@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { CenteredStatus } from '@/components/ui/centered-status'
+import { Status } from '@/components/ui/status'
 import type { GraphRow } from '../../repository/graph-lanes'
 import type { CommitFile } from '../../lib/types'
 import { Button } from '../../components/ui/button'
@@ -458,7 +458,7 @@ export function Graph({
               pending={!repository.graphLoaded}
               settled={repository.graphLoaded || repository.graphError != null}
             >
-              <CenteredStatus className="absolute inset-0" title="Loading graph…" />
+              <Status className="absolute inset-0" title="Loading graph…" />
             </LoadingIndicator>
             {repository.graphLoaded && repository.graphRows.length === 0 && (
               <p className="px-8 py-2 text-xs text-muted-foreground">No commits</p>

@@ -1,5 +1,5 @@
 import { LoadingIndicator, useFolderOpenDeadline, useLoadingIndicatorVisibility } from '../../components/ui/loading'
-import { CenteredStatus } from '@/components/ui/centered-status'
+import { Status } from '@/components/ui/status'
 import { filterFileTreeSource } from '../../lib/tree-source'
 import { EntryDialog } from './entry-dialog'
 import { IconEllipsis, IconFileTree, IconFilter, IconRefresh, IconXSquircle } from '@pierre/icons'
@@ -848,7 +848,7 @@ export function Explorer({
             pending={!repository.repositoryFilesLoaded}
             settled={repository.repositoryFilesLoaded || repository.repositoryFilesError != null}
           >
-            <CenteredStatus className="h-full" title="Loading files…" />
+            <Status className="h-full" title="Loading files…" />
           </LoadingIndicator>
         }
         footer={

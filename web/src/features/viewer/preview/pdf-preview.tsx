@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { LoadingIndicator } from '../../../components/ui/loading'
-import { CenteredStatus } from '@/components/ui/centered-status'
+import { Status } from '@/components/ui/status'
 
 interface PDFLease {
   token: string
@@ -144,14 +144,14 @@ export function PDFPreview({
         operation={`${path}\u0000${attempt}`}
         settled={error != null}
       >
-        <CenteredStatus
+        <Status
           title="Loading PDF…"
           message="Preparing the PDF preview."
           className="pointer-events-none absolute inset-0 z-10 bg-background"
         />
       </LoadingIndicator>
       {error != null ? (
-        <CenteredStatus
+        <Status
           title="Couldn’t load the PDF preview"
           message={error}
           error

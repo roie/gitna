@@ -2,7 +2,7 @@ import { IconCiWarningFill, IconRefresh } from '@pierre/icons'
 import { cn } from '@/lib/cn'
 import { Button } from '@/components/ui/button'
 
-export function CenteredStatus({
+export function Status({
   title,
   message,
   error = false,

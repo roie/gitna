@@ -1,5 +1,5 @@
 import { LoadingIndicator, useFolderOpenDeadline } from '../../components/ui/loading'
-import { CenteredStatus } from '@/components/ui/centered-status'
+import { Status } from '@/components/ui/status'
 import { IconComment, IconFilter } from '@pierre/icons'
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
 import { Agents } from './agents'
@@ -116,14 +116,14 @@ export function Conversations({
             settled={!model.listPending && model.error != null}
             operation={model}
           >
-            <CenteredStatus
+            <Status
               title="Loading conversations…"
               message="Reading conversations for this folder."
               className="pointer-events-none absolute inset-0 z-10 bg-background"
             />
           </LoadingIndicator>
           {!model.listPending && model.error != null && (
-            <CenteredStatus
+            <Status
               title="Couldn’t load conversations"
               message={model.error}
               error

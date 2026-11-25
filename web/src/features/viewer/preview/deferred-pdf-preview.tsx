@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { LoadingIndicator } from '../../../components/ui/loading'
-import { CenteredStatus } from '@/components/ui/centered-status'
+import { Status } from '@/components/ui/status'
 
 let previewModule: typeof import('./pdf-preview') | undefined
 
@@ -34,7 +34,7 @@ export function DeferredPDFPreview({
       aria-label="Media preview"
     >
       <LoadingIndicator pending={result == null} settled={result === true}>
-        <CenteredStatus
+        <Status
           title="Loading PDF…"
           message="Preparing the PDF preview."
           className="pointer-events-none absolute inset-0 z-10 bg-background"
@@ -42,7 +42,7 @@ export function DeferredPDFPreview({
       </LoadingIndicator>
       {PDFPreview == null ? (
         result === true && (
-          <CenteredStatus
+          <Status
             title="Couldn’t load the PDF preview"
             message="Reload to try again."
             error

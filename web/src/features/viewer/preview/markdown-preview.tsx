@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent 
 import { useStableCallback } from '@pierre/diffs/react'
 import { useMarkdownTheme } from '../../../lib/theme/markdown-theme'
 import { renderMarkdownPreview, resolveRepositoryPath } from './render-markdown'
-import { CenteredStatus } from '@/components/ui/centered-status'
+import { Status } from '@/components/ui/status'
 
 export type MarkdownViewMode = 'editor' | 'preview' | 'split'
 
@@ -91,14 +91,14 @@ export function MarkdownPreview({
     >
       {error == null ? (
         value == null ? null : tooLarge ? (
-          <CenteredStatus
+          <Status
             title="Markdown preview is limited to 512 KiB."
             message="Open the file in the editor to continue working."
             error
             className="flex-1"
           />
         ) : rendered.error != null ? (
-          <CenteredStatus
+          <Status
             title="Unable to render this Markdown file"
             message={rendered.error}
             error
@@ -106,7 +106,7 @@ export function MarkdownPreview({
           />
         ) : null
       ) : (
-        <CenteredStatus
+        <Status
           title="Unable to load this Markdown file"
           message={error}
           error
