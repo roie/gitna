@@ -2596,48 +2596,74 @@ test('failed draft backup is visible without blocking local editing', async ({ p
   ).toBeVisible()
 })
 
-test('a recovered draft counts as unsaved without further edits', async ({ page, app }) => {
-  await page.route('**/api/v1/drafts', async (route) => {
-    if (route.request().method() !== 'GET') {
-      await route.continue()
-      return
-    }
-    await route.fulfill({
-      json: [
-        {
-          schema: 1,
-          documentId: 'recovery-document',
-          clientId: 'recovery-client',
-          folderKey: app.repo,
-          label: 'Untitled-7',
-          revision: 3,
-          contents: 'recovered text',
-          updatedAt: new Date().toISOString(),
-        },
-      ],
-    })
-  })
-  await page.goto(app.url)
-  const recovery = page.getByRole('dialog', { name: 'Recover unsaved documents' })
-  await expect(recovery).toBeVisible()
-  await expect(recovery).toContainText('Untitled-7')
-  await recovery.getByRole('button', { name: 'Restore copy' }).click()
-  await expect(recovery).toHaveCount(0)
-  const tab = page.getByRole('tab', { name: 'Untitled-7 (Recovered)' })
-  await expect(tab).toBeVisible()
-  const path = page.getByRole('combobox', { name: 'Folder path' })
-  await path.fill(dirname(app.repo))
-  await path.press('Enter')
-  const discard = page.getByRole('alertdialog', { name: 'Discard unsaved changes and switch folder?' })
-  await expect(discard).toContainText('1 unsaved file will be discarded.')
-  await discard.getByRole('button', { name: 'Cancel' }).click()
-  await expect(tab).toBeVisible()
-  const unloadPrevented = await page.evaluate(() => {
-    const event = new Event('beforeunload', { cancelable: true })
-    return !window.dispatchEvent(event)
-  })
-  expect(unloadPrevented).toBe(true)
-})
+for (const fromHome of [false, true]) {
+  test(
+    fromHome
+      ? 'closing fresh Home checks a recovered draft'
+      : 'a recovered draft counts as unsaved without further edits',
+    async ({ page, app }) => {
+      await page.route('**/api/v1/drafts', async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.continue()
+          return
+        }
+        await route.fulfill({
+          json: [
+            {
+              schema: 1,
+              documentId: 'recovery-document',
+              clientId: 'recovery-client',
+              folderKey: app.repo,
+              label: 'Untitled-7',
+              revision: 3,
+              contents: 'recovered text',
+              updatedAt: new Date().toISOString(),
+            },
+          ],
+        })
+      })
+      const homeURL = new URL('../', app.url).href
+      await page.goto(fromHome ? homeURL : app.url)
+      const recovery = page.getByRole('dialog', { name: 'Recover unsaved documents' })
+      await expect(recovery).toBeVisible()
+      await expect(recovery).toContainText('Untitled-7')
+      await recovery.getByRole('button', { name: 'Restore copy' }).click()
+      await expect(recovery).toHaveCount(0)
+      if (fromHome) {
+        const close = page.getByRole('button', { name: `Back to ${basename(app.repo)}` })
+        const dismiss = page.waitForEvent('dialog').then(async (dialog) => {
+          await dialog.dismiss()
+          expect(dialog.message()).toContain('unsaved file changes')
+        })
+        await Promise.all([dismiss, close.click()])
+        await expect(page).toHaveURL(homeURL)
+        await expect(close).toBeVisible()
+        await Promise.all([
+          page.waitForEvent('dialog').then((dialog) => dialog.accept()),
+          close.click(),
+        ])
+        await expect(page).toHaveURL(app.url)
+        return
+      }
+      const tab = page.getByRole('tab', { name: 'Untitled-7 (Recovered)' })
+      await expect(tab).toBeVisible()
+      const path = page.getByRole('combobox', { name: 'Folder path' })
+      await path.fill(dirname(app.repo))
+      await path.press('Enter')
+      const discard = page.getByRole('alertdialog', {
+        name: 'Discard unsaved changes and switch folder?',
+      })
+      await expect(discard).toContainText('1 unsaved file will be discarded.')
+      await discard.getByRole('button', { name: 'Cancel' }).click()
+      await expect(tab).toBeVisible()
+      const unloadPrevented = await page.evaluate(() => {
+        const event = new Event('beforeunload', { cancelable: true })
+        return !window.dispatchEvent(event)
+      })
+      expect(unloadPrevented).toBe(true)
+    },
+  )
+}
 
 test('repository files can be edited, created in folders, and renamed', async ({ page, app }) => {
   const nextRepo = join(dirname(app.repo), 'repository-editor-switch-target')

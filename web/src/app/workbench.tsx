@@ -1162,16 +1162,17 @@ export function Workbench({
     )
   }, [repository])
   const unsavedCount = getUnsavedCount()
+  const confirmFolderDeparture = useCallback(() => {
+    if (repository.busy || savingPathRef.current != null) return false
+    return (
+      getUnsavedCount() === 0 ||
+      window.confirm('You have unsaved file changes. Leave this folder and discard them?')
+    )
+  }, [getUnsavedCount, repository])
   useEffect(() => {
-    onNavigationGuardChange?.(() => {
-      if (repository.busy || savingPathRef.current != null) return false
-      return (
-        getUnsavedCount() === 0 ||
-        window.confirm('You have unsaved file changes. Leave this folder and discard them?')
-      )
-    })
+    onNavigationGuardChange?.(confirmFolderDeparture)
     return () => onNavigationGuardChange?.(null)
-  }, [getUnsavedCount, repository, onNavigationGuardChange])
+  }, [confirmFolderDeparture, onNavigationGuardChange])
   useEffect(() => {
     if (unsavedCount === 0) return
     const protectDrafts = (event: BeforeUnloadEvent) => {
@@ -1196,8 +1197,9 @@ export function Workbench({
     setHomeOpen(true)
   }, [setHomeOpen])
   const closeHome = useCallback(() => {
-    restoreHomeFocusRef.current = true
     if (isHomePath(new URL(folderURL).pathname) && repository.snapshot != null) {
+      if (!confirmFolderDeparture()) return
+      restoreHomeFocusRef.current = true
       void repository
         .openFolder(repository.snapshot.root)
         .then((result) => {
@@ -1210,8 +1212,9 @@ export function Workbench({
         })
       return
     }
+    restoreHomeFocusRef.current = true
     setHomeOpen(false)
-  }, [folderURL, onFolderNavigate, repository, setHomeOpen])
+  }, [confirmFolderDeparture, folderURL, onFolderNavigate, repository, setHomeOpen])
   useEffect(() => {
     if (homeOpen || !restoreHomeFocusRef.current) return
     restoreHomeFocusRef.current = false
