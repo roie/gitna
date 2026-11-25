@@ -9,6 +9,7 @@ type ReviewUI = typeof import('./workbench').Workbench
 
 type Destination = {
   folderURL: string
+  folderPath?: string
   prepared?: ReturnType<typeof createFolderRepository>
   disconnect?: () => void
 }
@@ -21,7 +22,7 @@ export function App({
   initialDestination: Destination
 }) {
   const [searchRequest, setSearchRequest] = useState(0)
-  const [{ folderURL, prepared, disconnect }, setDestination] =
+  const [{ folderURL, folderPath, prepared, disconnect }, setDestination] =
     useState<Destination>(initialDestination)
   const [homeOpen, setHomeOpen] = useState(isHomePath(window.location.pathname))
   const activeFolderURL = useRef(folderURL)
@@ -33,7 +34,7 @@ export function App({
   const registerNavigationGuard = useCallback((guard: (() => boolean) | null) => {
     navigationGuard.current = guard
   }, [])
-  const navigateFolder = useCallback(async (href: string, signal?: AbortSignal) => {
+  const navigateFolder = useCallback(async (href: string, folderPath: string, signal?: AbortSignal) => {
     const target = new URL(href, window.location.href)
     target.hash = ''
     if (target.origin !== window.location.origin) throw new Error('Invalid folder origin')
@@ -43,7 +44,11 @@ export function App({
     if (signal?.aborted || source !== activeFolderURL.current) return
     if (prepared.snapshot == null) throw new Error(prepared.error ?? 'Could not open folder')
     window.history.pushState(
-      { gitnaFolderIndex: ++historyIndex.current, gitnaFolderURL: target.href },
+      {
+        gitnaFolderIndex: ++historyIndex.current,
+        gitnaFolderURL: target.href,
+        gitnaFolderPath: folderPath,
+      },
       '',
       target.href,
     )
@@ -52,7 +57,7 @@ export function App({
     setHomeOpen(false)
     setFocusFolderOnReady(true)
     setSearchRequest(0)
-    setDestination({ folderURL: target.href, prepared })
+    setDestination({ folderURL: target.href, folderPath, prepared })
   }, [])
 
   const navigateHome = useCallback((open: boolean) => {
@@ -120,7 +125,7 @@ export function App({
       setHomeOpen(isHome)
       setFocusFolderOnReady(true)
       setSearchRequest(0)
-      setDestination({ folderURL: destination.href, prepared: undefined })
+      setDestination({ folderURL: destination.href, folderPath: event.state?.gitnaFolderPath })
     }
     const onHashChange = () => {
       if (restoringHistory.current || typeof window.history.state?.gitnaFolderIndex === 'number') {
@@ -170,6 +175,7 @@ export function App({
               homeOpen={homeOpen}
               onHomeNavigate={navigateHome}
               folderURL={folderURL}
+              folderPath={folderPath}
               searchRequest={searchRequest}
               focusOnReady={focusFolderOnReady}
               onFolderNavigate={navigateFolder}

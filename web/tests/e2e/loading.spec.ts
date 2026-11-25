@@ -36,6 +36,67 @@ async function hold(page: Page, pattern: string, method = 'GET') {
   return { request, release, isRequested: () => requested }
 }
 
+for (const pane of [
+  {
+    request: 'directory?*',
+    disclosure: 'repository',
+    status: 'Loading files…',
+    empty: 'No repository files',
+  },
+  { request: 'graph?*', disclosure: 'graph', status: 'Loading graph…', empty: 'No commits' },
+  { request: 'review?*', status: 'Fetching diff', empty: /Working tree clean|No differences/ },
+]) {
+  test(`${pane.status} does not show an empty result before the first response`, async ({
+    page,
+    app,
+  }) => {
+    const pending = await hold(page, `**/api/v1/${pane.request}`)
+    try {
+      await page.goto(app.url)
+      const route = await pending.request
+      if (pane.disclosure != null) {
+        const toggle = page.locator(`button[data-section="${pane.disclosure}"]`)
+        if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+      }
+      const empty = page.getByText(pane.empty, { exact: true })
+      const status = page.getByRole('heading', { name: pane.status, exact: true })
+      await expect(empty).toHaveCount(0)
+      await expect(status).toBeVisible()
+      await expect(empty).toHaveCount(0)
+      const response = page.waitForResponse(`**/api/v1/${pane.request}`)
+      await route.continue()
+      pending.release()
+      expect((await response).ok()).toBe(true)
+      await expect(status).toBeHidden()
+    } finally {
+      pending.release()
+    }
+  })
+}
+
+test('a folder snapshot failure can retry the folder load', async ({ page, app }) => {
+  const snapshot = '**/api/v1/snapshot'
+  const pending = await hold(page, snapshot)
+  try {
+    await page.goto(app.url)
+    const route = await pending.request
+    const path = page.getByRole('combobox', { name: 'Folder path', includeHidden: true })
+    await expect(path).toHaveValue(app.repo)
+    await route.fulfill({ status: 500, json: { error: 'Snapshot unavailable' } })
+    pending.release()
+    await page.unroute(snapshot)
+    const error = page.getByRole('alert').filter({ hasText: 'Couldn’t load folder' })
+    await expect(error).toContainText('Snapshot unavailable')
+    const retried = page.waitForResponse(snapshot)
+    await error.getByRole('button', { name: 'Try again' }).click()
+    expect((await retried).ok()).toBe(true)
+    await expect(error).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Review', exact: true })).toBeVisible()
+  } finally {
+    pending.release()
+  }
+})
+
 async function pause(page: Page) {
   const time = new Date()
   await page.clock.install({ time })

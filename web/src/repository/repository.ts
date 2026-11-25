@@ -279,6 +279,7 @@ export class GitnaRepository {
   graphLoading = false
   graphError: string | null = null
   graphHasMore = false
+  graphLoaded = false
   graphTip = ''
   graphGeneration = 0
   graphTotal: number | null = null
@@ -546,6 +547,10 @@ export class GitnaRepository {
         this.emit()
       }
     }
+  }
+
+  get repositoryFilesLoaded(): boolean {
+    return this.ordinaryDirectoryChildren.has('')
   }
 
   async refreshRepositoryFiles(operationEpoch = this.repositoryEpoch): Promise<ReadResult> {
@@ -1202,6 +1207,7 @@ export class GitnaRepository {
     this.graphReveal = null
     this.graphError = null
     this.graphHasMore = false
+    this.graphLoaded = false
     this.graphTip = ''
     this.graphTotal = null
     this.branches = []
@@ -1685,6 +1691,7 @@ export class GitnaRepository {
       this.graphCommits = page.commits
       this.graphRows = computeGraph(page.commits)
       this.graphHasMore = page.hasMore
+      this.graphLoaded = true
       this.graphTip = page.tip
       this.graphGeneration = page.generation
       this.graphTotal =

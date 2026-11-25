@@ -258,9 +258,10 @@ type WorkbenchProps = {
   homeOpen?: boolean
   onHomeNavigate?: (open: boolean) => void
   folderURL?: string
+  folderPath?: string
   searchRequest?: number
   focusOnReady?: boolean
-  onFolderNavigate?: (href: string, signal?: AbortSignal) => Promise<void>
+  onFolderNavigate?: (href: string, folderPath: string, signal?: AbortSignal) => Promise<void>
   onNavigationGuardChange?: (guard: (() => boolean) | null) => void
 }
 
@@ -268,6 +269,7 @@ export function Workbench({
   homeOpen: routedHomeOpen,
   onHomeNavigate,
   folderURL = window.location.href,
+  folderPath,
   searchRequest = 0,
   focusOnReady = false,
   onFolderNavigate,
@@ -1204,7 +1206,7 @@ export function Workbench({
         .openFolder(repository.snapshot.root)
         .then((result) => {
           const target = resolveFolderHref(result.href, folderURL).href
-          if (onFolderNavigate != null) return onFolderNavigate(target)
+          if (onFolderNavigate != null) return onFolderNavigate(target, result.root)
           else window.location.assign(target)
         })
         .catch((error: unknown) => {
@@ -1754,7 +1756,7 @@ export function Workbench({
               fileTreeAvailable={!homeOpen}
               fileTreeOverlayOpen={fileTreeOverlayOpen}
               homeButtonRef={homeButtonRef}
-              initialUrl={repository.snapshot?.root ?? ''}
+              initialUrl={folderPath ?? repository.folders?.current.path ?? ''}
               lightThemeName={lightThemeName}
               lineNumbers={lineNumbers}
               overflow={overflow}
@@ -1891,8 +1893,9 @@ export function Workbench({
                     />
                   </div>
                 )}
-                {nativePath != null && reviewData == null ? null : repository.snapshot
-                    ?.repository === false && target == null ? (
+                {repository.snapshot == null ||
+                (nativePath != null && reviewData == null) ? null : repository.snapshot.repository ===
+                    false && target == null ? (
                   <FolderEmptyState />
                 ) : surfaceState === 'ready' &&
                   ((scopeKnownEmpty && !draftOpen) ||

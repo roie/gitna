@@ -110,7 +110,7 @@ export function useFolderSwitch({
   colorMode: ColorMode
   getUnsavedCount: () => number
   folderURL: string
-  onFolderNavigate?: (href: string, signal?: AbortSignal) => Promise<void>
+  onFolderNavigate?: (href: string, folderPath: string, signal?: AbortSignal) => Promise<void>
   repository: GitnaRepository
   setHomeOpen: (open: boolean) => void
   setHomeSwitchError: (error: string | null) => void
@@ -200,7 +200,7 @@ export function useFolderSwitch({
         }
         allowFolderNavigationRef.current = true
         if (onFolderNavigate == null) window.location.assign(target.href)
-        else await onFolderNavigate(target.href, controller.signal)
+        else await onFolderNavigate(target.href, result.root, controller.signal)
       } catch (error) {
         if (folderSwitchOperationRef.current?.id !== id) return
         allowFolderNavigationRef.current = false

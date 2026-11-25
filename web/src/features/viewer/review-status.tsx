@@ -1,6 +1,6 @@
 // Modified by Gitna: retain local file/review loading, retry and size-consent states.
 import { IconCiWarningFill, IconRefresh } from '@pierre/icons'
-import { useLoadingIndicator } from '../../components/ui/loading'
+import { useLoadingIndicatorVisibility } from '../../components/ui/loading'
 
 import { cn } from '@/lib/cn'
 import { Button } from '@/components/ui/button'
@@ -26,7 +26,7 @@ export function ReviewStatus({
   state,
 }: ReviewStatusProps) {
   const isError = state === 'error'
-  const loadingVisible = useLoadingIndicator(!isError, operation)
+  const loadingVisible = useLoadingIndicatorVisibility(!isError, operation, undefined, isError)
   if (isError && suppressError) return null
   const fileContent = contentKind === 'file'
   const title = isError
@@ -82,7 +82,7 @@ export function CenteredStatus({
   onOpenAnyway,
 }: {
   title: string
-  message: string
+  message?: string
   error?: boolean
   hidden?: boolean
   className?: string
@@ -110,7 +110,9 @@ export function CenteredStatus({
           />
         )}
         <h2 className="text-foreground text-sm font-medium">{title}</h2>
-        <p className="text-muted-foreground mt-1 text-sm text-pretty">{message}</p>
+        {message != null && (
+          <p className="text-muted-foreground mt-1 text-sm text-pretty">{message}</p>
+        )}
         {error && (onOpenAnyway != null || onRetry != null) && (
           <Button type="button" className="mbs-4" onClick={onOpenAnyway ?? onRetry}>
             {onOpenAnyway == null ? 'Try again' : 'Open anyway'}

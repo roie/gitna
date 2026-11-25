@@ -1,4 +1,5 @@
 import { LoadingIndicator, useLoadingIndicatorVisibility } from '../../components/ui/loading'
+import { CenteredStatus } from '../viewer/review-status'
 import { filterFileTreeSource } from '../../lib/tree-source'
 import { EntryDialog } from './entry-dialog'
 import { IconEllipsis, IconFileTree, IconFilter, IconRefresh, IconXSquircle } from '@pierre/icons'
@@ -828,21 +829,28 @@ export function Explorer({
     <>
       <TreeSection
         pane
-        count={repositoryCount}
-        countTitle={repositoryCountTitle}
+        count={repository.repositoryFilesLoaded ? repositoryCount : null}
+        countTitle={repository.repositoryFilesLoaded ? repositoryCountTitle : undefined}
         headerClassName={snapshot.repository ? undefined : 'border-t-0'}
         dragAndDrop={repositoryDragAndDrop}
         dataSection="repository"
-        emptyMessage={snapshot.repository ? 'No repository files' : 'No folder files'}
+        emptyMessage={
+          repository.repositoryFilesLoaded
+            ? snapshot.repository
+              ? 'No repository files'
+              : 'No folder files'
+            : undefined
+        }
+        emptyStatus={
+          <LoadingIndicator
+            pending={!repository.repositoryFilesLoaded}
+            settled={repository.repositoryFilesLoaded || repository.repositoryFilesError != null}
+          >
+            <CenteredStatus className="h-full" title="Loading files…" />
+          </LoadingIndicator>
+        }
         footer={
           <>
-            {repository.repositoryFilesLoading && repository.repositoryPaths.length === 0 && (
-              <LoadingIndicator>
-                <p className="px-8 py-2 text-xs text-muted-foreground" role="status">
-                  Loading files…
-                </p>
-              </LoadingIndicator>
-            )}
             {connectionHealthy && repository.repositoryFilesError != null && (
               <p className="px-8 py-2 text-xs text-destructive" role="alert">
                 {repository.repositoryFilesError}

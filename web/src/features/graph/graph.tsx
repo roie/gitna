@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { CenteredStatus } from '../viewer/review-status'
 import type { GraphRow } from '../../repository/graph-lanes'
 import type { CommitFile } from '../../lib/types'
 import { Button } from '../../components/ui/button'
@@ -323,7 +324,10 @@ export function Graph({
               onClick={() => void repository.refreshGraph()}
             >
               <IconRefresh className="size-4 md:size-3" />
-              <LoadingIndicator pending={graphRefreshing} settled={repository.graphError != null}>
+              <LoadingIndicator
+                pending={repository.graphLoaded && graphRefreshing}
+                settled={repository.graphError != null}
+              >
                 <span
                   role="status"
                   className="absolute inset-0 grid place-items-center bg-background"
@@ -402,7 +406,7 @@ export function Graph({
           <Pane
             ref={graphBodyRef}
             data-pane-body="graph"
-            className="graph-list min-h-0 px-2 pb-4 md:flex-1 max-md:overflow-visible"
+            className="graph-list relative min-h-0 px-2 pb-4 md:flex-1 max-md:overflow-visible"
             onKeyDownCapture={(event) => {
               if (['ArrowDown', 'PageDown', 'End'].includes(event.key)) armContinuation()
             }}
@@ -448,6 +452,15 @@ export function Graph({
                 )
               })}
             </div>
+            <LoadingIndicator
+              pending={!repository.graphLoaded}
+              settled={repository.graphLoaded || repository.graphError != null}
+            >
+              <CenteredStatus className="absolute inset-0" title="Loading graph…" />
+            </LoadingIndicator>
+            {repository.graphLoaded && repository.graphRows.length === 0 && (
+              <p className="px-8 py-2 text-xs text-muted-foreground">No commits</p>
+            )}
             {repository.connectionState === 'connected' && repository.graphError != null && (
               <div className="space-y-1 px-2 py-2">
                 <p role="alert" className="text-xs text-destructive">

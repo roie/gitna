@@ -94,7 +94,8 @@ interface TreeSectionProps {
   countTitle?: string
   dataSection: string
   dragAndDrop?: FileTreeDragAndDropConfig
-  emptyMessage: string
+  emptyMessage?: string
+  emptyStatus?: ReactNode
   fill?: boolean
   footer?: ReactNode
   headerActions?: ReactNode
@@ -132,6 +133,7 @@ export function TreeSection({
   dataSection,
   dragAndDrop,
   emptyMessage,
+  emptyStatus,
   fill = false,
   footer,
   headerActions,
@@ -278,7 +280,8 @@ export function TreeSection({
                 />
               </div>
             )}
-            {source.pathCount === 0 && (
+            {source.pathCount === 0 && emptyStatus}
+            {source.pathCount === 0 && emptyMessage != null && (
               <p className="px-8 py-2 text-xs text-muted-foreground">{emptyMessage}</p>
             )}
           </div>
