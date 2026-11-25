@@ -805,7 +805,7 @@ async function checkMinimum(page: Page, status: ReturnType<Page['getByRole']>) {
   await expect(status).toHaveCount(0)
 }
 
-test('cold open draws the workbench at once and shows one status after the folder-open deadline', async ({
+test('cold open draws the workbench at once and shows one status after 1.5 s', async ({
   page,
   app,
 }) => {
@@ -821,6 +821,7 @@ test('cold open draws the workbench at once and shows one status after the folde
     await expect(page.locator('[data-folder-loading], [data-startup-loading]')).toHaveCount(0)
     await expect(status).toHaveCount(0)
     await expect(status).toBeVisible({ timeout: 5000 })
+    expect(await page.evaluate(() => performance.now())).toBeGreaterThanOrEqual(1500)
     await expect(page.locator('[data-folder-loading]')).toHaveCount(0)
     await route.continue()
     pending.release()

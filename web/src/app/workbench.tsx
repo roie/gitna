@@ -53,6 +53,7 @@ import { Thread } from '../features/conversations/thread'
 import { GlobalToastHost } from './connection-status'
 import { folderDisplayName } from './opening'
 import {
+  FIRST_OPEN_LOADING_DELAY_MS,
   FOLDER_OPEN_LOADING_DELAY_MS,
   FolderOpenDeadline,
   LOADING_INDICATOR_DELAY_MS,
@@ -267,6 +268,7 @@ type WorkbenchProps = {
   folderURL?: string
   folderPath?: string
   openedAt?: number
+  firstOpen?: boolean
   onFolderSwitchCancellationChange?: (cancel: (() => void) | null) => void
   searchRequest?: number
   focusOnReady?: boolean
@@ -280,6 +282,7 @@ export function Workbench({
   folderURL = window.location.href,
   folderPath,
   openedAt,
+  firstOpen = false,
   onFolderSwitchCancellationChange,
   searchRequest = 0,
   focusOnReady = false,
@@ -1726,7 +1729,9 @@ export function Workbench({
     pendingUntitledSaveAs == null ? undefined : repository.draftMaxBytes(pendingUntitledSaveAs)
   const [retryingFolder, setRetryingFolder] = useState(false)
   const deadline =
-    retryingFolder || openedAt == null ? undefined : openedAt + FOLDER_OPEN_LOADING_DELAY_MS
+    retryingFolder || openedAt == null
+      ? undefined
+      : openedAt + (firstOpen ? FIRST_OPEN_LOADING_DELAY_MS : FOLDER_OPEN_LOADING_DELAY_MS)
   const snapshotAt = repository.firstSnapshotAt
   const paneDeadline =
     deadline != null && snapshotAt != null && snapshotAt >= deadline

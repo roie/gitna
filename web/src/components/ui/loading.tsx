@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useState, type R
 export const LOADING_INDICATOR_DELAY_MS = 200
 export const LOADING_INDICATOR_MIN_DISPLAY_MS = 400
 export const FOLDER_OPEN_LOADING_DELAY_MS = 800
+export const FIRST_OPEN_LOADING_DELAY_MS = 1500
 export const FolderOpenDeadline = createContext<number | undefined>(undefined)
 
 export function useFolderOpenDeadline(initial: boolean): number | undefined {

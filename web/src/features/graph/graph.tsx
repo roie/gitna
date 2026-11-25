@@ -153,6 +153,9 @@ export function Graph({
   const graphCount = repository.graphTotal == null ? null : `${repository.graphTotal}`
   const initialDeadline = useFolderOpenDeadline(!repository.graphLoaded)
   const graphRefreshing = repository.graphLoading || repository.graphCountLoading
+  const countDeadline = useFolderOpenDeadline(
+    repository.graphTotal == null && !repository.graphLoading,
+  )
   const graphSetSize =
     repository.graphTotal ?? (repository.graphHasMore ? -1 : repository.graphRows.length)
   const armContinuation = useCallback(() => {
@@ -326,6 +329,7 @@ export function Graph({
             >
               <IconRefresh className="size-4 md:size-3" />
               <Loading
+                deadline={countDeadline}
                 pending={repository.graphLoaded && graphRefreshing}
                 settled={repository.graphError != null}
               >

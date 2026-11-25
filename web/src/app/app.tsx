@@ -10,6 +10,7 @@ type ReviewUI = typeof import('./workbench').Workbench
 type Destination = {
   folderURL: string
   openedAt?: number
+  firstOpen?: boolean
   folderPath?: string
   prepared?: ReturnType<typeof createFolderRepository>
   disconnect?: () => void
@@ -23,7 +24,7 @@ export function App({
   initialDestination: Destination
 }) {
   const [searchRequest, setSearchRequest] = useState(0)
-  const [{ folderURL, folderPath, openedAt, prepared, disconnect }, setDestination] =
+  const [{ folderURL, folderPath, openedAt, firstOpen, prepared, disconnect }, setDestination] =
     useState<Destination>(initialDestination)
   const [homeOpen, setHomeOpen] = useState(isHomePath(window.location.pathname))
   const activeFolderURL = useRef(folderURL)
@@ -190,6 +191,7 @@ export function App({
               folderURL={folderURL}
               folderPath={folderPath}
               openedAt={openedAt}
+              firstOpen={firstOpen}
               searchRequest={searchRequest}
               focusOnReady={focusFolderOnReady}
               onFolderNavigate={navigateFolder}

@@ -36,7 +36,7 @@ async function mountApp(root: HTMLElement): Promise<void> {
     createRoot(root).render(
       <App
         Workbench={Workbench}
-        initialDestination={{ folderURL, openedAt: 0, prepared, disconnect }}
+        initialDestination={{ folderURL, openedAt: 0, firstOpen: true, prepared, disconnect }}
       />,
     )
   } catch (error) {
