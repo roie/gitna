@@ -3,7 +3,7 @@ import { Modal } from '../../components/modal'
 import { message, type PendingConfirm } from '../../components/tree-section'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
-import { useLoadingIndicator } from '../../components/ui/loading'
+import { LoadingIndicator } from '../../components/ui/loading'
 import { Switch } from '../../components/ui/switch'
 import { useRepository } from '../../repository/repository-provider'
 
@@ -394,12 +394,15 @@ function ReadStatus({
   onRetry: () => void
   operation?: unknown
 }) {
-  const loadingVisible = useLoadingIndicator(loading && error == null, operation)
   if (error == null)
     return (
-      <p className="mb-3 min-h-4 text-xs text-muted-foreground" role="status">
-        {loadingVisible && 'Loading… Previous results may remain visible.'}
-      </p>
+      <div className="mb-3 min-h-4 text-xs text-muted-foreground">
+        <LoadingIndicator
+          pending={loading}
+          operation={operation}
+          label="Loading… Previous results may remain visible."
+        />
+      </div>
     )
   return (
     <div className="mb-3 text-xs" role="alert">

@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { message, type PendingConfirm } from '../../components/tree-section'
 import { Button } from '../../components/ui/button'
 import { Header } from '../../components/ui/header'
-import { useLoadingIndicator } from '../../components/ui/loading'
+import { useLoadingIndicatorVisibility } from '../../components/ui/loading'
 import { Pane } from '../../components/ui/pane'
 import { Switch } from '../../components/ui/switch'
 import { cn } from '../../lib/cn'
@@ -60,7 +60,7 @@ export function SourceControl({
   const moreTrigger = useRef<HTMLButtonElement>(null)
   const staged = snapshot?.staged ?? []
   const unstaged = snapshot?.unstaged ?? []
-  const workflowRefreshVisible = useLoadingIndicator(repository.loading)
+  const workflowRefreshVisible = useLoadingIndicatorVisibility(repository.loading)
   const headTitle =
     snapshot?.headBranch ??
     (snapshot?.headOid == null ? 'Detached HEAD' : `Detached at ${snapshot.headOid.slice(0, 8)}`)

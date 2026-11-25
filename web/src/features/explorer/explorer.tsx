@@ -1,4 +1,4 @@
-import { LoadingIndicator, useLoadingIndicator } from '../../components/ui/loading'
+import { LoadingIndicator, useLoadingIndicatorVisibility } from '../../components/ui/loading'
 import { filterFileTreeSource } from '../../lib/tree-source'
 import { EntryDialog } from './entry-dialog'
 import { IconEllipsis, IconFileTree, IconFilter, IconRefresh, IconXSquircle } from '@pierre/icons'
@@ -580,9 +580,19 @@ export function Explorer({
   const connectionHealthy = repository.connectionState === 'connected'
   const staged = snapshot?.staged ?? []
   const unstaged = snapshot?.unstaged ?? []
+  const [refreshingExplorer, setRefreshingExplorer] = useState(false)
   const repositoryRefreshing =
-    repository.repositoryFilesLoading || repository.repositoryFileCountLoading
-  const repositoryRefreshVisible = useLoadingIndicator(repositoryRefreshing)
+    refreshingExplorer || repository.repositoryFilesLoading || repository.repositoryFileCountLoading
+  const repositoryRefreshVisible = useLoadingIndicatorVisibility(repositoryRefreshing)
+  const refreshExplorer = async () => {
+    if (repositoryRefreshing) return
+    setRefreshingExplorer(true)
+    try {
+      await repository.refreshExplorer()
+    } finally {
+      setRefreshingExplorer(false)
+    }
+  }
   const repositoryChanges = useMemo(() => [...staged, ...unstaged], [staged, unstaged])
   const availableRepositoryStatuses = useMemo(
     () => new Set(repositoryChanges.map((change) => gitStatus(change.kind))),
@@ -798,7 +808,7 @@ export function Explorer({
         onOpen={selectRepositoryPath}
         onReveal={(path) => void run(() => repository.revealPath(path))}
         onOpenChange={(scope, path) => repository.select(scope, path)}
-        onRefresh={() => void repository.refreshExplorer()}
+        onRefresh={() => void refreshExplorer()}
         onRename={(source) =>
           setRepositoryEntryDialog({ kind: 'rename', source, initialPath: source })
         }
@@ -878,7 +888,7 @@ export function Explorer({
             onIsolateFilter={(status) => setRepositoryFilters(new Set([status]))}
             onCreate={(kind, initialPath) => setRepositoryEntryDialog({ kind, initialPath })}
             onFindInFiles={onFindInFiles}
-            onRefresh={() => void repository.refreshExplorer()}
+            onRefresh={() => void refreshExplorer()}
             onShowHiddenFilesChange={setShowHiddenFiles}
             onShowIgnoredFilesChange={setShowIgnoredFiles}
             onRename={(source) =>

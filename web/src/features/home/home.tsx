@@ -20,7 +20,7 @@ import {
   TooltipTrigger,
 } from '../../components/ui/tooltip'
 import { GitnaLogo } from '../../components/gitna-logo'
-import { useLoadingIndicator } from '../../components/ui/loading'
+import { LoadingIndicator } from '../../components/ui/loading'
 import { Time } from '../../components/time'
 import { Row } from '../../components/ui/row'
 
@@ -243,7 +243,6 @@ export function Home({
     type: 'new-tab' | 'remove'
   } | null>(null)
   const [recentActionError, setRecentActionError] = useState<string | null>(null)
-  const loadingVisible = useLoadingIndicator(loading && error == null)
   const [removalFocusIndex, setRemovalFocusIndex] = useState<number | null>(null)
   const openFolderInputRef = useRef<HTMLInputElement>(null)
   const recentListRef = useRef<HTMLUListElement>(null)
@@ -500,11 +499,12 @@ export function Home({
               </p>
             )}
 
-            {loadingVisible && (
-              <p className="mt-3 text-sm text-muted-foreground" role="status">
-                {catalog == null ? 'Loading recent folders…' : 'Refreshing…'}
-              </p>
-            )}
+            <LoadingIndicator
+              pending={loading}
+              settled={error != null}
+              className="mt-3 text-center text-sm text-muted-foreground"
+              label={catalog == null ? 'Loading recent folders…' : 'Refreshing…'}
+            />
           </section>
         )}
       </div>

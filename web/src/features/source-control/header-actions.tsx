@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu'
-import { useLoadingIndicator } from '../../components/ui/loading'
+import { useLoadingIndicatorVisibility } from '../../components/ui/loading'
 import {
   Tooltip,
   TooltipContent,
@@ -42,7 +42,7 @@ export function SourceControlHeaderActions({
   const [publishBranch, setPublishBranch] = useState<string | null>(null)
   const fetching = repository.activeOp === 'Fetching'
   const disabledReason = repository.getActionDisabledReason()
-  const fetchRefreshVisible = useLoadingIndicator(fetching)
+  const fetchRefreshVisible = useLoadingIndicatorVisibility(fetching)
   const [publishRemote, setPublishRemote] = useState('')
   const remotes = repository.remotes
 
@@ -130,8 +130,8 @@ export function SourceControlHeaderActions({
         variant="ghost"
         size="icon-only"
         disabled={repository.busy || disabledReason != null}
-        aria-label={fetching ? 'Fetching' : 'Fetch'}
-        title={disabledReason ?? (fetching ? 'Fetching' : 'Fetch')}
+        aria-label={fetchRefreshVisible ? 'Fetching' : 'Fetch'}
+        title={disabledReason ?? (fetchRefreshVisible ? 'Fetching' : 'Fetch')}
         className={CHROME_ICON_BUTTON_CLASS}
         onClick={() => void run(() => repository.operation({ op: 'fetch' }))}
       >
