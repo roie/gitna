@@ -124,6 +124,10 @@ for (const dirty of [false, true]) {
     if (dirty) {
       await expect(editor).toContainText('draft')
       await expect(page.getByRole('tab', { name: /main\.txt Unsaved changes/ })).toBeVisible()
+      await expect(page.locator('span[data-connection-state]')).toHaveAttribute(
+        'data-connection-state',
+        'connected',
+      )
       await page.keyboard.press('Control+s')
       await expect(page.getByText(/no such file/).first()).toBeVisible()
       expect(existsSync(join(app.repo, 'main.txt'))).toBe(false)
