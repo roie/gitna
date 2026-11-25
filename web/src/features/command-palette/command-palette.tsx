@@ -16,7 +16,7 @@ import type { GraphPage } from '../../lib/types'
 import { cn } from '../../lib/cn'
 import { Time } from '../../components/time'
 import { Row } from '../../components/ui/row'
-import { useLoadingIndicator } from '../../components/ui/loading'
+import { LoadingIndicator } from '../../components/ui/loading'
 import { splitPaletteFileMatchIndices, paletteTextMatches } from './palette-match'
 
 import { FileIcon, FileIconSprite } from '../../components/file-icon'
@@ -386,12 +386,6 @@ export function CommandPalette({
     }
   }, [open, commitMode, commitKey, commitQuery, allBranches, commitSkip, searchCommits])
 
-  const showFileSearchBusy = useLoadingIndicator(open && fileSearchBusy, fileRequestKey)
-  const showCommitBusy = useLoadingIndicator(
-    open && commitMode && commitLoading,
-    `${commitKey}\u0000${commitSkip}`,
-  )
-
   useLayoutEffect(() => {
     const dialog = dialogRef.current
     if (!open || dialog == null) return
@@ -536,18 +530,22 @@ export function CommandPalette({
             }
           }}
         />
-        <span
-          className="flex size-3.5 shrink-0 items-center text-muted-foreground"
-          style={{ visibility: showFileSearchBusy || showCommitBusy ? 'visible' : 'hidden' }}
-          role={showFileSearchBusy || showCommitBusy ? 'status' : undefined}
-        >
-          <IconInProgress
-            aria-hidden="true"
-            className="size-3.5 animate-spin motion-reduce:animate-none"
-          />
-          <span className="sr-only">
-            {commitMode ? 'Searching commits' : searching ? 'Searching files' : 'Scanning folder'}
-          </span>
+        <span className="flex size-3.5 shrink-0 items-center text-muted-foreground">
+          <LoadingIndicator
+            pending={open && (commitMode ? commitLoading : fileSearchBusy)}
+            operation={commitMode ? `${commitKey}\u0000${commitSkip}` : fileRequestKey}
+            settled={!open || (commitMode ? commitError != null : refusal != null)}
+          >
+            <span role="status">
+              <IconInProgress
+                aria-hidden="true"
+                className="size-3.5 animate-spin motion-reduce:animate-none"
+              />
+              <span className="sr-only">
+                {commitMode ? 'Searching commits' : searching ? 'Searching files' : 'Scanning folder'}
+              </span>
+            </span>
+          </LoadingIndicator>
         </span>
         {commitMode && (
           <button

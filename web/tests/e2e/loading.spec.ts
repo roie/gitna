@@ -253,6 +253,8 @@ for (const mode of ['files', 'commits'] as const) {
       second.release()
       await page.clock.runFor(16)
       await expect(dialog.getByRole('listbox')).toHaveAttribute('aria-busy', 'false')
+      await expect(spinner).toBeVisible()
+      await page.clock.runFor(400)
       await expect(spinner).toHaveCount(0)
       await expect(dialog.getByText('Obsolete search error')).toHaveCount(0)
       await input.press('Escape')

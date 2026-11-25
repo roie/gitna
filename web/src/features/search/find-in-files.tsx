@@ -16,7 +16,7 @@ import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { cn } from '../../lib/cn'
 import { Header } from '../../components/ui/header'
-import { useLoadingIndicator } from '../../components/ui/loading'
+import { useLoadingIndicatorVisibility } from '../../components/ui/loading'
 import { FileIconSprite } from '../../components/file-icon'
 import { SearchResults } from './search-results'
 
@@ -72,7 +72,7 @@ export function FindInFiles({
   const [searchTick, setSearchTick] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const [resultsFocusRequest, setResultsFocusRequest] = useState(0)
-  const loadingVisible = useLoadingIndicator(
+  const loadingVisible = useLoadingIndicatorVisibility(
     active && query.length > 0 && loading && error == null,
     JSON.stringify([
       query,
@@ -84,6 +84,8 @@ export function FindInFiles({
       exclude,
       searchTick,
     ]),
+    undefined,
+    !active || error != null,
   )
 
   useEffect(() => {
