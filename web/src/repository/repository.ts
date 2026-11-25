@@ -387,16 +387,10 @@ export class GitnaRepository {
   }
 
   validatingFolder = false
-  /** The server already accepted this folder, so its first connection must not lock the controls. */
   serverReachable = false
   private hasConnected = false
   firstSnapshotAt: number | null = null
 
-  /**
-   * 'display' is what controls show: the same as 'backend' without the folder
-   * switch lock, which the inert workbench already enforces, so a pending switch
-   * does not flash controls disabled.
-   */
   getActionDisabledReason(
     policy: 'backend' | 'open-folder' | 'display' = 'backend',
   ): string | null {
@@ -1939,7 +1933,6 @@ export class GitnaRepository {
     if (open) await this.loadCommitDetails(oid)
   }
 
-  /** Whether path has a change in scope, so that diff can be shown. */
   hasChange(scope: ChangeScope, path: string): boolean {
     return (
       this.snapshot != null &&

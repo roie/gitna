@@ -2,7 +2,6 @@ package server
 
 import "time"
 
-// Request body limits.
 const (
 	// MaxRequestBody bounds ordinary mutation bodies (stage, unstage,
 	// discard, delete, commit, branch, stash, tag operations).
@@ -14,7 +13,6 @@ const (
 // Per-route timeouts applied via context.WithTimeout on the server side.
 // These protect against hanging Git commands (e.g. a fetch to a dead remote).
 const (
-	// Read timeouts.
 	SnapshotTimeout      = 30 * time.Second
 	DiffTimeout          = 10 * time.Second
 	ReviewTimeout        = 30 * time.Second
@@ -24,7 +22,6 @@ const (
 	LineHistoryTimeout   = 3 * time.Second
 	ReadTimeout          = 15 * time.Second // branches, stashes, tags, conflicts, compare, commit-files
 
-	// Mutation timeouts.
 	LocalMutationTimeout = 60 * time.Second  // stage, unstage, discard, delete, commit, branch, stash, tag, history ops
 	NetworkTimeout       = 120 * time.Second // fetch, pull, push, push-upstream, push-tag
 

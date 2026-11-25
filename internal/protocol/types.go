@@ -53,8 +53,6 @@ type FileChange struct {
 	Conflicted bool        `json:"conflicted"`
 }
 
-// RepoSnapshot is a point-in-time view of the repository's source-control
-// state, produced from git status and the worktree metadata.
 // RepositoryFiles is a bounded filesystem view of the worktree used by the
 // Explorer tree. Paths are repository-relative and always slash-separated.
 type RepositoryFiles struct {
@@ -77,8 +75,6 @@ const (
 	DirectoryEntryDirectory DirectoryEntryKind = "directory"
 )
 
-// DirectoryEntries is one bounded, deterministic page of immediate children
-// for the Repository Explorer.
 type WatchCoverage string
 
 const (
@@ -86,6 +82,8 @@ const (
 	WatchCoveragePartial  WatchCoverage = "partial"
 )
 
+// DirectoryEntries is one bounded, deterministic page of immediate children
+// for the Repository Explorer.
 type DirectoryEntries struct {
 	Generation    uint64           `json:"generation"`
 	Directory     string           `json:"directory"`
@@ -167,6 +165,8 @@ type OpenFolderResult struct {
 	Href string `json:"href"`
 }
 
+// RepoSnapshot is a point-in-time view of the repository's source-control
+// state, produced from git status and the worktree metadata.
 type RepoSnapshot struct {
 	AppVersion    string          `json:"appVersion"`
 	Repository    bool            `json:"repository"`

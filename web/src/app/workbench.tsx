@@ -1596,7 +1596,6 @@ export function Workbench({
     ),
     () => conversationsModel?.version ?? 0,
   )
-  // Opens the view a conversation was started in, at its file.
   const openConversation = useCallback(
     async (conversation: Conversation) => {
       const { anchor } = conversation

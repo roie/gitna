@@ -7,7 +7,6 @@ import { WorkerPoolContext } from './worker-pool'
 
 type ReviewUI = typeof import('./workbench').Workbench
 
-// How long the old folder stays on screen while the new folder's first read finishes.
 const FIRST_READ_WAIT_MS = 150
 
 function firstReadOrDeadline(first: Promise<void>, signal?: AbortSignal): Promise<void> {

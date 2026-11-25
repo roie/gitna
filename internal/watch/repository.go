@@ -33,8 +33,7 @@ const (
 	// excludes tracked paths; .gitignore edits affect cached ignored flags.
 	// Consumers must refresh the snapshot, file tree, and filename indexes.
 	InvalidateFiles InvalidationKind = "files-invalidated"
-	// InvalidateGraph means branch topology may have changed (consumed by the
-	// future graph view).
+	// InvalidateGraph means branch topology may have changed.
 	InvalidateGraph InvalidationKind = "graph-invalidated"
 )
 
@@ -59,7 +58,6 @@ type DirectoryObserver interface {
 	Coverage() Coverage
 }
 
-// Options tunes Repository behavior. Zero values select defaults.
 type SetupStats struct {
 	WalkDuration time.Duration
 	Directories  int
@@ -67,6 +65,7 @@ type SetupStats struct {
 	AddErrors    int
 }
 
+// Options tunes Repository behavior. Zero values select defaults.
 type Options struct {
 	// Debounce is the quiet period before pending invalidations are emitted.
 	// Zero means 250ms.

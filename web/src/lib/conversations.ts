@@ -474,11 +474,6 @@ export class ConversationsModel {
     this.emit()
   }
 
-  /**
-   * Re-reads after a file change. Only conversations on the worktree or index
-   * move with file edits, so any other list is left alone. Reads never overlap:
-   * changes during one read ask for a single follow-up.
-   */
   refresh(): Promise<void> {
     if (this.listLoaded && this.all.every(({ anchor }) => anchor.source === 'commit')) {
       return Promise.resolve()

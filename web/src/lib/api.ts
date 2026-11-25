@@ -118,9 +118,6 @@ export interface CommitRequest {
   amend?: boolean
 }
 
-/** Outcome of a commit operation. Hooks run normally; a rejected commit
- * returns OK=false with git's exit code and output so the UI can show the
- * hook's reason while preserving the user's text. */
 export interface DraftRecord {
   schema: number
   documentId: string
