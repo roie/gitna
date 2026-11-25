@@ -730,6 +730,11 @@ export function Workbench({
         const draft = worktreeDraftsRef.current.get(path)
         const baseline = worktreeFilesRef.current.get(path)
         if (draft != null && baseline != null) {
+          if (error instanceof ApiError && error.code === 'file-not-found') {
+            setReviewActionError(
+              `${path} no longer exists on disk. Your unsaved changes are kept, but Save will fail until the file is restored.`,
+            )
+          }
           return adaptWorktreeFile(baseline, repository.generation, draft, reviewCacheNamespace)
         }
         const unavailableTextFile =
