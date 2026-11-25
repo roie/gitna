@@ -1,12 +1,10 @@
-import { IconRefresh, IconSymbolDiffstatFill } from '@pierre/icons'
+import { IconSymbolDiffstatFill } from '@pierre/icons'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { message, type PendingConfirm } from '../../components/tree-section'
 import { Button } from '../../components/ui/button'
 import { Header } from '../../components/ui/header'
-import { useLoadingIndicatorVisibility } from '../../components/ui/loading'
 import { Pane } from '../../components/ui/pane'
 import { Switch } from '../../components/ui/switch'
-import { cn } from '../../lib/cn'
 import { createTreeSource } from '../../lib/tree-files'
 import { useRepository } from '../../repository/repository-provider'
 import { ChangeSection } from './change-section'
@@ -60,39 +58,14 @@ export function SourceControl({
   const moreTrigger = useRef<HTMLButtonElement>(null)
   const staged = snapshot?.staged ?? []
   const unstaged = snapshot?.unstaged ?? []
-  const workflowRefreshVisible = useLoadingIndicatorVisibility(repository.loading)
   const headTitle =
     snapshot?.headBranch ??
     (snapshot?.headOid == null ? 'Detached HEAD' : `Detached at ${snapshot.headOid.slice(0, 8)}`)
-  const workflowChangedDescription =
+  const workflowCountTitle =
     changedPathCount > 0
       ? `${changedPathCount} changed ${changedPathCount === 1 ? 'file' : 'files'}`
-      : null
-  let workflowCountLabel: string | undefined
-  let workflowCountTitle: string | undefined
-  if (workflowRefreshVisible) {
-    workflowCountLabel = workflowChangedDescription
-      ? `${workflowChangedDescription}, refreshing Source Control`
-      : 'Refreshing Source Control'
-    workflowCountTitle = workflowChangedDescription
-      ? `Refreshing Source Control; ${workflowChangedDescription} shown`
-      : 'Refreshing Source Control'
-  } else if (workflowChangedDescription) {
-    workflowCountTitle = workflowChangedDescription
-  }
-  const workflowCount =
-    changedPathCount > 0 || workflowRefreshVisible ? (
-      <span className="inline-flex items-center gap-1" aria-label={workflowCountLabel}>
-        {changedPathCount > 0 && <span>{changedPathCount}</span>}
-        <IconRefresh
-          aria-hidden="true"
-          className={cn(
-            'size-2.5 shrink-0 motion-reduce:animate-none',
-            workflowRefreshVisible ? 'animate-spin opacity-60' : 'invisible',
-          )}
-        />
-      </span>
-    ) : null
+      : undefined
+  const workflowCount = changedPathCount > 0 ? <span>{changedPathCount}</span> : null
   const stagedSource = useMemo(() => createTreeSource(staged), [staged])
   const unstagedSource = useMemo(() => createTreeSource(unstaged), [unstaged])
   const submitCommit = useCallback(async () => {

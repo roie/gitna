@@ -591,9 +591,7 @@ export function Explorer({
   const unstaged = snapshot?.unstaged ?? []
   const repositoryRefreshing =
     refreshingExplorer || repository.repositoryFilesLoading || repository.repositoryFileCountLoading
-  const repositoryRefreshVisible = useLoadingIndicatorVisibility(
-    repositoryRefreshing && (refreshingExplorer || repository.repositoryFilesLoaded),
-  )
+  const repositoryRefreshVisible = useLoadingIndicatorVisibility(refreshingExplorer)
   const refreshExplorer = async () => {
     if (repositoryRefreshing) return
     setRefreshingExplorer(true)
@@ -894,7 +892,7 @@ export function Explorer({
           <RepositoryHeaderActions
             availableStatuses={availableRepositoryStatuses}
             repositoryMode={snapshot.repository}
-            loading={repositoryRefreshing}
+            loading={refreshingExplorer}
             refreshing={repositoryRefreshVisible}
             model={model}
             paths={repositoryView === 'tree' ? filteredRepositoryPaths : []}

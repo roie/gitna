@@ -152,7 +152,7 @@ export function Graph({
   const virtualItems = virtualizer.getVirtualItems()
   const graphCount = repository.graphTotal == null ? null : `${repository.graphTotal}`
   const initialDeadline = useFolderOpenDeadline(!repository.graphLoaded)
-  const graphRefreshing = repository.graphLoading || repository.graphCountLoading
+  const [graphRefreshing, setGraphRefreshing] = useState(false)
   const countDeadline = useFolderOpenDeadline(
     repository.graphTotal == null && !repository.graphLoading,
   )
@@ -325,12 +325,19 @@ export function Graph({
               title="Refresh Graph"
               className={cn(CHROME_ICON_BUTTON_CLASS, 'relative')}
               disabled={graphRefreshing}
-              onClick={() => void repository.refreshGraph()}
+              onClick={async () => {
+                setGraphRefreshing(true)
+                try {
+                  await repository.refreshGraph()
+                } finally {
+                  setGraphRefreshing(false)
+                }
+              }}
             >
               <IconRefresh className="size-4 md:size-3" />
               <Loading
                 deadline={countDeadline}
-                pending={repository.graphLoaded && graphRefreshing}
+                pending={graphRefreshing}
                 settled={repository.graphError != null}
               >
                 <span

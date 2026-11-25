@@ -1737,9 +1737,9 @@ test('repository count stays stable during a background refresh', async ({ page,
     'Last known: 59 files in Repository. Refreshing exact count.',
   )
   await expect(page.getByText('Refreshing files…', { exact: true })).toHaveCount(0)
-  const explorerRefresh = page.getByRole('button', { name: 'Refreshing Explorer' })
-  await expect(explorerRefresh.locator('svg')).toHaveClass(/animate-spin/)
-  await expect(explorerRefresh.locator('svg')).toHaveClass(/motion-reduce:animate-none/)
+  const explorerRefresh = page.getByRole('button', { name: 'Refresh Explorer' })
+  await expect(explorerRefresh).toBeEnabled()
+  await expect(explorerRefresh.locator('svg')).not.toHaveClass(/animate-spin/)
 
   releaseRefresh()
   await expect(repositoryCount).toHaveAttribute('title', '59 files in Repository')
