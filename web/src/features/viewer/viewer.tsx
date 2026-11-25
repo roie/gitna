@@ -46,7 +46,7 @@ import {
 } from 'react'
 
 import { Button } from '../../components/ui/button'
-import { useLoadingIndicator } from '../../components/ui/loading'
+import { LoadingIndicator, useLoadingIndicator } from '../../components/ui/loading'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -985,7 +985,6 @@ function GitnaHeaderActions({
   const [loading, setLoading] = useState(false)
   const path = item.fileDiff.name
   const requestId = useRef(0)
-  const loadingVisible = useLoadingIndicator(loading, `${actions.scope}\u0000${path}`)
   useEffect(() => {
     setLoading(false)
     setLoaded(null)
@@ -1097,7 +1096,9 @@ function GitnaHeaderActions({
                 void loadHunks()
               }}
             >
-              {loadingVisible ? 'Loading…' : 'Show hunk actions'}
+              <LoadingIndicator pending={loading} operation={revision} fallback="Show hunk actions">
+                Loading…
+              </LoadingIndicator>
             </DropdownMenuItem>
           )}
           {hunks?.map((hunk, index) => (

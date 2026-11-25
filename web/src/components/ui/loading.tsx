@@ -61,6 +61,7 @@ export function LoadingIndicator({
   label,
   className,
   children,
+  fallback = null,
 }: {
   pending?: boolean
   operation?: unknown
@@ -69,7 +70,8 @@ export function LoadingIndicator({
   label?: string
   className?: string
   children?: ReactNode
+  fallback?: ReactNode
 }) {
-  if (!useLoadingIndicatorVisibility(pending, operation, startedAt, settled)) return null
+  if (!useLoadingIndicatorVisibility(pending, operation, startedAt, settled)) return <>{fallback}</>
   return label == null ? children : <p role="status" className={className}>{label}</p>
 }

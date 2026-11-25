@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { type ConnectionState } from '../repository/repository'
 import { useRepository } from '../repository/repository-provider'
+import { LoadingIndicator } from '../components/ui/loading'
 import { ToastHost, type Toast } from './toast-host'
 
 const LABELS: Record<Exclude<ConnectionState, 'connected'>, string> = {
@@ -111,7 +112,15 @@ export function GlobalToastHost({
       onDismiss: () => setDismissed(true),
       severity: 'warning',
       action: retryAvailable
-        ? { disabled: retryPending, label: retryPending ? 'Retrying…' : 'Retry', onClick: retry }
+        ? {
+            disabled: retryPending,
+            label: (
+              <LoadingIndicator pending={retryPending} fallback="Retry">
+                Retrying…
+              </LoadingIndicator>
+            ),
+            onClick: retry,
+          }
         : undefined,
     })
   }

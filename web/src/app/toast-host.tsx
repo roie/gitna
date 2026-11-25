@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { Button } from '../components/ui/button'
 
 export interface Toast {
-  action?: { disabled?: boolean; label: string; onClick: () => void }
+  action?: { disabled?: boolean; label: ReactNode; onClick: () => void }
   dataState?: string
   description?: ReactNode
   id: string

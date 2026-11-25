@@ -4,7 +4,7 @@ import type { WorktreeFile } from '../../lib/types'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { Modal } from '../../components/modal'
-import { useLoadingIndicator } from '../../components/ui/loading'
+import { LoadingIndicator } from '../../components/ui/loading'
 import { useRepository } from '../../repository/repository-provider'
 
 interface SaveAsProps {
@@ -19,7 +19,7 @@ export function SaveAs({ documentPath, initialPath, onClose, onError, onSaved }:
   const repository = useRepository()
   const [path, setPath] = useState(initialPath)
   const [submitting, setSubmitting] = useState(false)
-  const submittingVisible = useLoadingIndicator(submitting)
+  const [failed, setFailed] = useState(false)
 
   const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -28,11 +28,13 @@ export function SaveAs({ documentPath, initialPath, onClose, onError, onSaved }:
     const disabledReason = repository.getActionDisabledReason()
     if (disabledReason != null) return
     setSubmitting(true)
+    setFailed(false)
     onError(null)
     try {
       const file = await repository.saveUntitledDocument(documentPath, destination)
       onSaved(destination, file)
     } catch (error) {
+      setFailed(true)
       onError(error instanceof Error ? error.message : String(error))
     } finally {
       setSubmitting(false)
@@ -73,7 +75,9 @@ export function SaveAs({ documentPath, initialPath, onClose, onError, onSaved }:
             size="sm"
             disabled={path.trim().length === 0 || submitting || disabledReason != null}
           >
-            {submittingVisible ? 'Saving…' : 'Save'}
+            <LoadingIndicator pending={submitting} settled={failed} fallback="Save">
+              Saving…
+            </LoadingIndicator>
           </Button>
         </div>
       </form>
