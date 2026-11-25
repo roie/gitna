@@ -21,6 +21,8 @@ async function append(page: Page, editor: ReturnType<Page['locator']>, text: str
 }
 
 test('edits the working tree side of an unstaged diff and saves it', async ({ page, app }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(app.url)
   const editor = await openUnstaged(page, 'modified.txt')
   await append(page, editor, ' edited in diff')
@@ -29,6 +31,7 @@ test('edits the working tree side of an unstaged diff and saves it', async ({ pa
     .poll(() => readFileSync(join(app.repo, 'modified.txt'), 'utf8'))
     .toBe('unstaged change edited in diff\n')
   await expect(editor).toContainText('edited in diff')
+  expect(errors).toEqual([])
 })
 
 test('a diff draft and the editor tab share one unsaved state', async ({ page, app }) => {

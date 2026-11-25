@@ -466,7 +466,7 @@ index 545a3446a17190214924f5fc445c51bb1a24db52..628995a5ab9e0065076331ff28ed1063
  		element,
  		reset
 diff --git a/dist/editor/editor.js b/dist/editor/editor.js
-index b4c280390b52434f63fbe7916d81b150d9006fb4..f9d1fc59c6303c1779072a6bae2c011ec602415c 100644
+index b4c280390b52434f63fbe7916d81b150d9006fb4..ac39294a04435fafe8813a35dcaec4c82bd60f95 100644
 --- a/dist/editor/editor.js
 +++ b/dist/editor/editor.js
 @@ -29,6 +29,7 @@ import { findBracketMatchRanges } from "./matchBrackets.js";
@@ -620,7 +620,7 @@ index b4c280390b52434f63fbe7916d81b150d9006fb4..f9d1fc59c6303c1779072a6bae2c011e
 +				const target = e.composedPath()[0];
 +				const rowElement = target instanceof HTMLElement ? target.closest("[data-long-line]") : null;
 +				const number = Number(rowElement?.dataset.line);
-+				const line = this.#fileDiffInstance?.editLineFor(number) ?? number - 1;
++				const line = rowElement != null ? this.#fileDiffInstance?.editLineFor(number) ?? number - 1 : -1;
 +				const long = this.#longLines.get(line);
 +				if (rowElement != null && long != null && e.button === 0 && !e.altKey && !isPrimaryModifier(e)) {
 +					e.preventDefault();
