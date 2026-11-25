@@ -42,6 +42,130 @@ async function pause(page: Page) {
   await page.clock.pauseAt(new Date(time.getTime() + 1000))
 }
 
+for (const delay of [80, 201]) {
+  test(`entry submission delays its busy label (${delay} ms)`, async ({ page, app }) => {
+    const pending = await hold(page, '**/api/v1/worktree/entry', 'POST')
+    try {
+      await page.goto(app.url)
+      await page.getByRole('button', { name: 'Explorer actions' }).click()
+      await page.getByRole('menuitem', { name: 'New Folder' }).click()
+      const dialog = page.getByRole('dialog', { name: 'New folder' })
+      await dialog.getByRole('textbox').fill('notes')
+      await pause(page)
+      await dialog.getByRole('button', { name: 'Create' }).click()
+      const route = await pending.request
+      await expect(dialog.getByRole('button', { name: 'Create' })).toBeDisabled()
+      await page.clock.runFor(Math.min(199, delay))
+      await expect(dialog.getByText('Working…')).toHaveCount(0)
+      if (delay > 200) {
+        await page.clock.runFor(2)
+        await expect(dialog.getByText('Working…')).toBeVisible()
+      }
+      await route.continue()
+      pending.release()
+      await expect(page.getByRole('dialog', { name: 'New file' })).toBeVisible()
+      await expect(page.getByText('Working…')).toHaveCount(0)
+    } finally {
+      pending.release()
+    }
+  })
+}
+
+for (const slow of [false, true]) {
+  test(`operation modal delays its loading status (slow: ${slow})`, async ({ page, app }) => {
+    await page.goto(app.url)
+    const pending = await hold(page, '**/api/v1/stashes')
+    try {
+      await page.getByRole('button', { name: 'More actions', exact: true }).click()
+      await pause(page)
+      await page.getByRole('menuitem', { name: 'Stashes…' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Stashes', exact: true })
+      const status = dialog.getByText('Loading… Previous results may remain visible.')
+      const route = await pending.request
+      await page.clock.runFor(slow ? 199 : 80)
+      await expect(status).toHaveCount(0)
+      if (slow) {
+        await page.clock.runFor(2)
+        await expect(status).toBeVisible()
+      }
+      await route.continue()
+      pending.release()
+      await dialog.getByRole('button', { name: 'Close dialog' }).click()
+      await expect(dialog).toHaveCount(0)
+    } finally {
+      pending.release()
+    }
+  })
+
+  test(`Explorer refresh includes the search-index reset (slow: ${slow})`, async ({
+    page,
+    app,
+  }) => {
+    await page.goto(app.url)
+    const trigger = page.getByRole('button', { name: 'Refresh Explorer' })
+    await expect(trigger).toBeEnabled()
+    const pending = await hold(page, '**/api/v1/files/search?*refresh=*')
+    try {
+      await pause(page)
+      await trigger.click()
+      const route = await pending.request
+      const button = page.getByRole('button', { name: 'Refreshing Explorer' })
+      const spinner = button.locator('.animate-spin')
+      await expect(button).toBeDisabled()
+      await page.clock.runFor(slow ? 199 : 80)
+      await expect(spinner).toHaveCount(0)
+      if (slow) {
+        await page.clock.runFor(2)
+        await expect(spinner).toBeVisible()
+      }
+      await route.continue()
+      pending.release()
+      await expect(trigger).toBeEnabled()
+      await expect(trigger.locator('.animate-spin')).toHaveCount(slow ? 1 : 0)
+      await page.clock.runFor(400)
+      await expect(trigger.locator('.animate-spin')).toHaveCount(0)
+    } finally {
+      pending.release()
+    }
+  })
+
+  test(`agent check delays its button label and shows failures immediately (slow: ${slow})`, async ({
+    page,
+    app,
+  }) => {
+    await page.goto(app.url)
+    await page.getByRole('button', { name: 'Display settings' }).click()
+    await page.getByRole('switch', { name: 'Conversations' }).click()
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Agents', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Add custom agent…' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Add custom agent' })
+    await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Example agent')
+    await dialog.getByRole('textbox', { name: 'Command', exact: true }).fill('example-agent')
+    const pending = await hold(page, '**/api/v1/conversations/agents', 'POST')
+    try {
+      await pause(page)
+      const button = dialog.getByRole('button', { name: 'Add agent', exact: true })
+      await button.click()
+      const route = await pending.request
+      await expect(button).toBeDisabled()
+      const label = dialog.getByText('Checking agent…')
+      await page.clock.runFor(slow ? 199 : 80)
+      await expect(label).toHaveCount(0)
+      if (slow) {
+        await page.clock.runFor(2)
+        await expect(label).toBeVisible()
+      }
+      await route.fulfill({ status: 500, json: { error: 'Example agent check failed' } })
+      pending.release()
+      await expect(page.getByText('Example agent check failed', { exact: true })).toBeVisible()
+      await expect(label).toHaveCount(0)
+    } finally {
+      pending.release()
+    }
+  })
+}
+
 for (const delay of [80, 199, 201, 1200]) {
   test(`file content is immediate and loading follows the 200 ms threshold (${delay} ms)`, async ({
     page,
@@ -330,10 +454,15 @@ test('workspace search delays its label but renders results immediately after ca
   }
 })
 
-test('the workbench preloads Markdown before PDF without opening either preview', async ({ page, app }) => {
+test('the workbench preloads Markdown before PDF without opening either preview', async ({
+  page,
+  app,
+}) => {
   const previews: string[] = []
   page.on('request', (request) => {
-    const chunk = new URL(request.url()).pathname.match(/\/assets\/(markdown|pdf)-preview-[^/]+\.js$/)
+    const chunk = new URL(request.url()).pathname.match(
+      /\/assets\/(markdown|pdf)-preview-[^/]+\.js$/,
+    )
     if (chunk != null) previews.push(chunk[1]!)
   })
   await page.goto(app.url)

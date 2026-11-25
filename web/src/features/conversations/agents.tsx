@@ -28,6 +28,7 @@ import {
   suggestName,
 } from '../../lib/conversations'
 import { Button } from '../../components/ui/button'
+import { LoadingIndicator } from '../../components/ui/loading'
 import { CHROME_ICON_BUTTON_CLASS } from '../../components/ui/button-styles'
 import {
   DropdownMenu,
@@ -264,20 +265,29 @@ export function Agents({ model }: { model: ConversationsModel }) {
       .filter((s) => s.adapterMissing)
       .map((s) => ({ key: s.command, name: s.name, setup: s })),
   ]
-  const status = (row: Row) =>
-    downloading?.key === row.key
-      ? downloading.percent == null
-        ? 'Downloading…'
-        : `Downloading ${downloading.percent}%`
-      : connecting === row.key
-        ? 'Connecting…'
-        : failed === row.key
-          ? "Couldn't connect"
-          : row.participant != null
-            ? 'Connected'
-            : row.setup?.download?.requiresNode
-              ? 'Requires Node.js'
-              : ''
+  const status = (row: Row, fallback?: string) => {
+    const download = downloading?.key === row.key ? downloading : null
+    if (download?.percent != null) return `Downloading ${download.percent}%`
+    return (
+      <LoadingIndicator
+        pending={download != null || connecting === row.key}
+        operation={row.key}
+        settled={failed === row.key || row.participant != null}
+        fallback={
+          fallback ??
+          (failed === row.key
+            ? "Couldn't connect"
+            : row.participant != null
+              ? 'Connected'
+              : row.setup?.download?.requiresNode
+                ? 'Requires Node.js'
+                : '')
+        }
+      >
+        {download != null ? 'Downloading…' : 'Connecting…'}
+      </LoadingIndicator>
+    )
+  }
   const select = (row: Row) => {
     if (row.participant != null) setExpanded(expanded === row.key ? null : row.key)
     else if (row.definition != null)
@@ -559,7 +569,9 @@ export function Agents({ model }: { model: ConversationsModel }) {
                 }).then((ok) => ok && setDialog(null))
               }
             >
-              {busy ? 'Connecting…' : 'Connect'}
+              <LoadingIndicator pending={busy} settled={error != null} fallback="Connect">
+                Connecting…
+              </LoadingIndicator>
             </Button>
           </div>
         </Modal>
@@ -588,11 +600,7 @@ export function Agents({ model }: { model: ConversationsModel }) {
               <dd className="m-0 break-all">{downloadFor.download.folder}</dd>
             </dl>
             <Button type="button" disabled={busy} onClick={() => void install(downloadFor)}>
-              {downloading != null
-                ? status({ key: downloadFor.command, name: downloadFor.name })
-                : busy
-                  ? 'Connecting…'
-                  : 'Download and connect'}
+              {status({ key: downloadFor.command, name: downloadFor.name }, 'Download and connect')}
             </Button>
           </div>
         </Modal>
@@ -725,7 +733,9 @@ export function Agents({ model }: { model: ConversationsModel }) {
                 )
               }
             >
-              {busy ? 'Checking agent…' : 'Try again'}
+              <LoadingIndicator pending={busy} settled={error != null} fallback="Try again">
+                Checking agent…
+              </LoadingIndicator>
             </Button>
           </div>
         </Modal>
@@ -822,7 +832,9 @@ export function Agents({ model }: { model: ConversationsModel }) {
                 />
               </div>
               <Button type="submit" disabled={busy}>
-                {busy ? 'Checking agent…' : 'Add agent'}
+                <LoadingIndicator pending={busy} settled={error != null} fallback="Add agent">
+                  Checking agent…
+                </LoadingIndicator>
               </Button>
             </form>
           ) : (

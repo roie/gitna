@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 
 import { AuthorInitial, CommentComposer } from './draft-comment'
 import { Button } from '@/components/ui/button'
+import { LoadingIndicator } from '@/components/ui/loading'
 import { ConversationCard } from './conversation-card'
 import { annotationCardBase } from './annotation'
 import { cn } from '@/lib/cn'
@@ -110,9 +111,7 @@ export function Thread({
             text: '',
             message: null,
             after: (
-              <p role="status" className="m-0 text-xs text-muted-foreground">
-                Waiting
-              </p>
+              <LoadingIndicator label="Waiting" className="m-0 text-xs text-muted-foreground" />
             ),
           })),
           ...latestRuns(conversation.runs ?? [], message.id)
@@ -167,10 +166,15 @@ export function Thread({
                         {live.detail}
                       </code>
                     </details>
-                  ) : (
+                  ) : live?.permission != null ? (
                     <p role="status" className="m-0 text-muted-foreground">
-                      {live?.permission?.title ?? `${live?.activity ?? 'Writing a reply'}…`}
+                      {live.permission.title}
                     </p>
+                  ) : (
+                    <LoadingIndicator
+                      label={`${live?.activity ?? 'Writing a reply'}…`}
+                      className="m-0 text-muted-foreground"
+                    />
                   )}
                   <div className="flex flex-wrap gap-2">
                     {live?.permission?.options.map((option) => (
