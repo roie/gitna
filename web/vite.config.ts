@@ -8,6 +8,32 @@ import { configDefaults, defineConfig, lazyPlugins, type Plugin } from 'vite-plu
 const rootDir = path.dirname(fileURLToPath(import.meta.url))
 const compressedExtensions = new Set(['.js', '.css', '.html', '.svg', '.json', '.map', '.txt'])
 
+function workbenchPreload(): Plugin {
+  return {
+    name: 'workbench-preload',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(_, { bundle }) {
+        const workbench = Object.values(bundle ?? {}).find(
+          (chunk) =>
+            chunk.type === 'chunk' &&
+            chunk.facadeModuleId != null &&
+            path.normalize(chunk.facadeModuleId) === path.join(rootDir, 'src/app/workbench.tsx'),
+        )
+        if (workbench == null) return
+        return [
+          {
+            tag: 'meta',
+            attrs: { name: 'gitna-workbench-module', content: `./${workbench.fileName}` },
+            injectTo: 'head-prepend',
+          },
+        ]
+      },
+    },
+  }
+}
+
 function gzipOutput(): Plugin {
   let outDir = ''
   return {
@@ -75,7 +101,7 @@ export default defineConfig({
       'src/styles/globals.css',
     ],
   },
-  plugins: lazyPlugins(() => [react(), gzipOutput()]),
+  plugins: lazyPlugins(() => [react(), workbenchPreload(), gzipOutput()]),
   base: './',
   resolve: {
     alias: {

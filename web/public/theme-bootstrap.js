@@ -1,4 +1,13 @@
 const root = document.documentElement
+const standalonePDF = new URLSearchParams(location.search).has('pdf')
+const workbenchModule = document.querySelector('meta[name="gitna-workbench-module"]')
+if (!standalonePDF && workbenchModule != null) {
+  const preload = document.createElement('link')
+  preload.rel = 'modulepreload'
+  preload.href = workbenchModule.content
+  preload.crossOrigin = 'anonymous'
+  document.head.append(preload)
+}
 
 try {
   const cached = JSON.parse(localStorage.getItem('diffshub-theme-tokens') ?? 'null')
@@ -26,7 +35,7 @@ const startupHeadingObserver = new MutationObserver(() => {
   const heading = document.getElementById('startup-title')
   if (heading == null) return
   startupHeadingObserver.disconnect()
-  if (new URLSearchParams(location.search).has('pdf')) {
+  if (standalonePDF) {
     heading.textContent = 'Opening preview'
   } else {
     try {

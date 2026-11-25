@@ -157,6 +157,32 @@ test('PDF navigation delays its visible indicator and cancels when closed', asyn
   }
 })
 
+test('initial repository requests start before the workbench chunk arrives', async ({
+  page,
+  app,
+}) => {
+  const pending = await hold(page, '**/assets/workbench-*.js')
+  const snapshots: string[] = []
+  const snapshot = page.waitForResponse('**/api/v1/snapshot')
+  const directory = page.waitForResponse('**/api/v1/directory?*')
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/v1/snapshot')) snapshots.push(request.url())
+  })
+  try {
+    await page.goto(app.url, { waitUntil: 'commit' })
+    const route = await pending.request
+    await expect(page.locator('link[rel="modulepreload"][href*="/workbench-"]')).toHaveCount(1)
+    expect((await snapshot).ok()).toBe(true)
+    expect((await directory).ok()).toBe(true)
+    await route.continue()
+    pending.release()
+    await expect(page.getByRole('region', { name: 'Review', exact: true })).toBeVisible()
+    expect(snapshots).toHaveLength(1)
+  } finally {
+    pending.release()
+  }
+})
+
 test('startup loader waits 200 ms while module delivery is pending and errors bypass the delay', async ({
   page,
   app,
@@ -445,6 +471,7 @@ for (const speed of ['fast', 'slow'] as const) {
       await route.continue()
       pending.release()
       await expect(page.locator('iframe[title="PDF preview: pending.pdf"]')).toBeVisible()
+      await expect(page.locator('link[rel="modulepreload"][href*="/workbench-"]')).toHaveCount(0)
       if (slow) await checkMinimum(page, status)
       else await expect(status).toHaveCount(0)
     } finally {

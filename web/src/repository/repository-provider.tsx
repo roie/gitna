@@ -22,10 +22,12 @@ export function RepositoryProvider({
   children,
   baseURL,
   prepared,
+  disconnect,
 }: {
   children: ReactNode
   baseURL?: string
   prepared?: GitnaRepository
+  disconnect?: () => void
 }) {
   const storeRef = useRef<GitnaRepository | null>(null)
   storeRef.current ??= prepared ?? createFolderRepository(baseURL)
@@ -33,8 +35,8 @@ export function RepositoryProvider({
 
   useEffect(() => {
     if (prepared == null) void repository.refreshCurrentFolder()
-    return repository.connectEvents()
-  }, [repository, prepared])
+    return disconnect ?? repository.connectEvents()
+  }, [repository, prepared, disconnect])
 
   return <RepositoryContext.Provider value={repository}>{children}</RepositoryContext.Provider>
 }

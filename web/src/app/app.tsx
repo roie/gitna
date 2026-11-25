@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Theme } from '../lib/theme/theme-root'
 import { createFolderRepository, RepositoryProvider } from '../repository/repository-provider'
 import { isHomePath } from './navigation'
@@ -7,18 +7,22 @@ import { WorkerPoolContext } from './worker-pool'
 
 type ReviewUI = typeof import('./workbench').Workbench
 
+type Destination = {
+  folderURL: string
+  prepared?: ReturnType<typeof createFolderRepository>
+  disconnect?: () => void
+}
+
 export function App({
   Workbench,
-  standalone,
+  initialDestination,
 }: {
-  Workbench: ReviewUI | null
-  standalone?: ReactNode
+  Workbench: ReviewUI
+  initialDestination: Destination
 }) {
   const [searchRequest, setSearchRequest] = useState(0)
-  const [{ folderURL, prepared }, setDestination] = useState(() => ({
-    folderURL: (window.history.state?.gitnaFolderURL as string | undefined) ?? window.location.href,
-    prepared: undefined as ReturnType<typeof createFolderRepository> | undefined,
-  }))
+  const [{ folderURL, prepared, disconnect }, setDestination] =
+    useState<Destination>(initialDestination)
   const [homeOpen, setHomeOpen] = useState(isHomePath(window.location.pathname))
   const activeFolderURL = useRef(folderURL)
   const [focusFolderOnReady, setFocusFolderOnReady] = useState(false)
@@ -140,14 +144,17 @@ export function App({
     window.addEventListener('keydown', onSearchShortcut)
     return () => window.removeEventListener('keydown', onSearchShortcut)
   }, [])
-  if (standalone != null) return standalone
-  if (Workbench == null) throw new Error('Missing Gitna workbench')
   return (
     <>
       <ScrollbarGutterVariables />
       <WorkerPoolContext>
         <Theme>
-          <RepositoryProvider key={folderURL} baseURL={folderURL} prepared={prepared}>
+          <RepositoryProvider
+            key={folderURL}
+            baseURL={folderURL}
+            prepared={prepared}
+            disconnect={disconnect}
+          >
             <Workbench
               homeOpen={homeOpen}
               onHomeNavigate={navigateHome}

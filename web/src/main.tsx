@@ -5,6 +5,7 @@ import { App } from './app/app'
 import { DeferredPDFPreview } from './features/viewer/preview/deferred-pdf-preview'
 import { Theme } from './lib/theme/theme-root'
 import { startPreferenceSync } from './lib/preferences'
+import { createFolderRepository } from './repository/repository-provider'
 
 const pdfPath = new URLSearchParams(window.location.search).get('pdf')
 import './styles/fonts.css'
@@ -16,11 +17,29 @@ if (root == null) throw new Error('Missing Gitna React root')
 root.className = 'flex h-dvh min-h-0 flex-col'
 startPreferenceSync()
 async function mountApp(root: HTMLElement): Promise<void> {
-  const Workbench = pdfPath == null ? (await import('./app/workbench')).Workbench : null
-  const standalone = pdfPath == null ? undefined : (
-    <Theme><DeferredPDFPreview path={pdfPath} standalone /></Theme>
-  )
-  createRoot(root).render(<App Workbench={Workbench} standalone={standalone} />)
+  if (pdfPath != null) {
+    createRoot(root).render(
+      <Theme>
+        <DeferredPDFPreview path={pdfPath} standalone />
+      </Theme>,
+    )
+    return
+  }
+
+  const folderURL =
+    (window.history.state?.gitnaFolderURL as string | undefined) ?? window.location.href
+  const prepared = createFolderRepository(folderURL)
+  void prepared.refreshCurrentFolder()
+  const disconnect = prepared.connectEvents()
+  try {
+    const { Workbench } = await import('./app/workbench')
+    createRoot(root).render(
+      <App Workbench={Workbench} initialDestination={{ folderURL, prepared, disconnect }} />,
+    )
+  } catch (error) {
+    disconnect()
+    throw error
+  }
 }
 
 void mountApp(root).catch((error: unknown) => {
