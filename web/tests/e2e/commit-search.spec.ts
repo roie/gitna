@@ -132,7 +132,7 @@ test('commit search scope includes other branches and ignores stale responses', 
   await expect(dialog.getByRole('listbox').getByRole('option')).toHaveCount(1)
   await expect(dialog.getByRole('listbox').getByRole('option')).toContainText('other branch only')
   await expect(dialog.getByRole('listbox').getByRole('option')).toContainText('Branches: other')
-  await expect(dialog.getByRole('listbox').getByRole('option')).toContainText(/\d{1,2}:\d{2}/)
+  await expect(dialog.getByRole('listbox').getByRole('option')).toContainText(' · now')
   await dialog.getByRole('button', { name: 'Exclude Other Branches' }).click()
   await expect(dialog.getByRole('status')).toHaveText('No commits match.')
   await dialog.getByRole('button', { name: 'Include All Branches' }).click()
