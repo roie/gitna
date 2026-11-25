@@ -142,8 +142,10 @@ describe('native run presentation', () => {
     await model.load()
     f.emit({ seq: 3, type: 'run.started', conversationId: 'c', actor: native })
     f.emitLive(live)
+    expect(render(model, thread)).not.toContain('Read a file')
+    f.emitLive({ ...live, detail: 'README.md' })
     expect(render(model, thread)).toContain('Read a file')
-    expect(render(model, thread)).toContain('role="status"')
+    expect(render(model, thread)).toContain('README.md')
     f.emitLive({ ...live, text: 'Partial **answer**' })
     expect(render(model, thread)).toMatch(/<strong[^>]*>answer<\/strong>/)
     thread.runs[0] = { ...run, state: 'completed' }
