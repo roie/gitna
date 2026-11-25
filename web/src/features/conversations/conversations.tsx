@@ -85,12 +85,7 @@ export function Conversations({
     >
       <Header
         level="pane"
-        actions={
-          <>
-            <Agents model={model} />
-            <ConversationFilter value={filter} onChange={setFilter} />
-          </>
-        }
+        actions={<ConversationFilter value={filter} onChange={setFilter} />}
         count={openCount || null}
         countTitle={`${openCount} open conversations`}
         dataSection="conversations"
@@ -108,6 +103,11 @@ export function Conversations({
         }
         onOpenChange={onOpenChange}
       />
+      {open && (
+        <div className="flex justify-end px-2 pt-1">
+          <Agents model={model} />
+        </div>
+      )}
       {open && (
         <div className="relative min-h-0 flex-1">
           <Loading

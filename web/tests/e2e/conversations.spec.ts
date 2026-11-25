@@ -1034,10 +1034,17 @@ test('one comment can be deleted from its menu, keeping the conversation, and un
   ])
 })
 
+async function agentsButton(page: Page) {
+  const toggle = page.locator('[data-section="conversations"]')
+  await expect(toggle).toBeVisible()
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+  return page.getByRole('button', { name: 'Agents', exact: true })
+}
+
 async function addNative(page: Page, name: string, mode: string) {
-  await page.getByRole('button', { name: 'Agents', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Add custom agent…' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Add custom agent' })
+  await (await agentsButton(page)).click()
+  await page.getByRole('menuitem', { name: 'Add agent…' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add agent' })
   await expect(dialog.getByText(/can read and change anything you can/)).toBeVisible()
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(name)
   const script = fileURLToPath(new URL('./fake-acp-agent.mjs', import.meta.url))
@@ -1045,7 +1052,9 @@ async function addNative(page: Page, name: string, mode: string) {
     .getByRole('textbox', { name: 'Command', exact: true })
     .fill(`"${process.execPath}" "${script}" ${mode}`)
   await dialog.getByRole('button', { name: 'Add agent', exact: true }).click()
-  await expect(dialog.getByRole('status')).toContainText(`Added ${name}`)
+  await expect(
+    dialog.getByRole('region', { name: 'Custom agent' }).getByRole('status'),
+  ).toContainText(`Added ${name}`)
   await dialog.getByRole('button', { name: 'Done', exact: true }).click()
 }
 
@@ -1080,7 +1089,7 @@ test('agents connect after one confirmation, stay remembered in other repositori
   try {
     await page.goto(second.url)
     await openFile(page, 'two-hunk.txt')
-    const agents = page.getByRole('button', { name: 'Agents', exact: true })
+    const agents = await agentsButton(page)
     const row = (name: string) => page.getByRole('menuitem', { name: new RegExp(`^${name}`) })
     await agents.click()
     await expect(row('OpenCode')).toBeVisible()
@@ -1142,7 +1151,7 @@ test('agents connect after one confirmation, stay remembered in other repositori
   try {
     await page.goto(third.url)
     await openFile(page, 'two-hunk.txt')
-    await page.getByRole('button', { name: 'Agents', exact: true }).click()
+    await (await agentsButton(page)).click()
     await expect(page.getByRole('menuitem', { name: /^OpenCode/ })).toContainText('Connected')
     await page.keyboard.press('Escape')
     expect(readdirSync(stores)).toHaveLength(before)
@@ -1151,7 +1160,7 @@ test('agents connect after one confirmation, stay remembered in other repositori
     await expect(thread.getByText('Reply from reply', { exact: true })).toBeVisible()
     expect(runs().filter((r) => r === 'opencode')).toHaveLength(2)
 
-    await page.getByRole('button', { name: 'Agents', exact: true }).click()
+    await (await agentsButton(page)).click()
     await page.getByRole('menuitem', { name: /^goose/ }).click()
     await page.getByRole('menuitem', { name: 'Disconnect goose' }).click()
     await expect(page.getByRole('menuitem', { name: /^goose/ })).not.toContainText('Connected')
@@ -1167,7 +1176,7 @@ test('agents connect after one confirmation, stay remembered in other repositori
   try {
     await page.goto(first.url)
     await openFile(page, 'two-hunk.txt')
-    await page.getByRole('button', { name: 'Agents', exact: true }).click()
+    await (await agentsButton(page)).click()
     await expect(page.getByRole('menuitem', { name: /^goose/ })).toContainText('Connected')
     await page.getByRole('menuitem', { name: /^goose/ }).click()
     await page.getByRole('menuitem', { name: 'More actions for goose' }).click()
@@ -1176,7 +1185,7 @@ test('agents connect after one confirmation, stay remembered in other repositori
     await expect(forget).toContainText('Its conversations stay.')
     await forget.getByRole('button', { name: 'Forget agent' }).click()
     await expect(forget).toHaveCount(0)
-    await page.getByRole('button', { name: 'Agents', exact: true }).click()
+    await (await agentsButton(page)).click()
     await expect(page.getByRole('menuitem', { name: /^goose/ })).not.toContainText('Connected')
     await expect(page.getByRole('menuitem', { name: 'Forget goose' })).toHaveCount(0)
     await expect(page.getByRole('alert')).toHaveCount(0)
@@ -1202,7 +1211,7 @@ test('a downloaded adapter connects like any agent and Remove adapter deletes it
   try {
     await page.goto(gitna.url)
     await openFile(page, 'two-hunk.txt')
-    const agents = page.getByRole('button', { name: 'Agents', exact: true })
+    const agents = await agentsButton(page)
     const claude = page.getByRole('menuitem', { name: /^Claude/ })
     await agents.click()
     await claude.click()
@@ -1211,8 +1220,8 @@ test('a downloaded adapter connects like any agent and Remove adapter deletes it
     await confirm.getByRole('button', { name: 'Connect', exact: true }).click()
     await expect(confirm).toHaveCount(0)
     await agents.click()
-    await page.getByRole('menuitem', { name: 'Add custom agent…' }).click()
-    const custom = page.getByRole('dialog', { name: 'Add custom agent' })
+    await page.getByRole('menuitem', { name: 'Add agent…' }).click()
+    const custom = page.getByRole('dialog', { name: 'Add agent' })
     await custom.getByRole('textbox', { name: 'Name', exact: true }).fill('Second Claude')
     await custom.getByRole('textbox', { name: 'Command', exact: true }).fill(`"${adapter}"`)
     await custom.getByRole('button', { name: 'Add agent', exact: true }).click()
@@ -1378,7 +1387,7 @@ test('a connected agent runs with the model chosen for it', async ({ page, app }
   await page.goto(app.url)
   await openFile(page, 'two-hunk.txt')
   await addNative(page, 'Modeler', 'model')
-  await page.getByRole('button', { name: 'Agents', exact: true }).click()
+  await (await agentsButton(page)).click()
   await page.getByRole('menuitem', { name: /^Modeler/ }).click()
   const trigger = page.getByRole('menuitem', { name: 'Model for Modeler' })
   await expect(trigger).toContainText('Default')
@@ -1393,7 +1402,7 @@ test('a connected agent runs with the model chosen for it', async ({ page, app }
   // The offered models are saved, so names show without starting the agent.
   await page.reload()
   await openFile(page, 'two-hunk.txt')
-  await page.getByRole('button', { name: 'Agents', exact: true }).click()
+  await (await agentsButton(page)).click()
   await page.getByRole('menuitem', { name: /^Modeler/ }).click()
   await expect(trigger).toContainText('Large')
   await trigger.click()
@@ -1404,7 +1413,7 @@ test('a connected agent runs with the model chosen for it', async ({ page, app }
 
   // Renaming reaches past replies; an empty name restores the default.
   const rename = async (from: string, to: string) => {
-    await page.getByRole('button', { name: 'Agents', exact: true }).click()
+    await (await agentsButton(page)).click()
     await page.getByRole('menuitem', { name: new RegExp(`^${from}`) }).click()
     const more = page.getByRole('menuitem', { name: `More actions for ${from}` })
     await more.hover()
