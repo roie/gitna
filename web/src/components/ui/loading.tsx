@@ -62,7 +62,7 @@ export function useLoadingIndicatorVisibility(
   return !settled && (due || current != null)
 }
 
-export function LoadingIndicator({
+export function Loading({
   pending = true,
   operation,
   startedAt,

@@ -20,7 +20,7 @@ import {
   TooltipTrigger,
 } from '../../components/ui/tooltip'
 import { GitnaLogo } from '../../components/gitna-logo'
-import { LoadingIndicator } from '../../components/ui/loading'
+import { Loading } from '../../components/ui/loading'
 import { Time } from '../../components/time'
 import { Row } from '../../components/ui/row'
 
@@ -499,7 +499,7 @@ export function Home({
               </p>
             )}
 
-            <LoadingIndicator
+            <Loading
               pending={loading}
               settled={error != null}
               className="mt-3 text-sm text-muted-foreground"

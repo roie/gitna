@@ -3,7 +3,7 @@ import { Modal } from '../../components/modal'
 import { message, type PendingConfirm } from '../../components/tree-section'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
-import { LoadingIndicator } from '../../components/ui/loading'
+import { Loading } from '../../components/ui/loading'
 import { Switch } from '../../components/ui/switch'
 import { useRepository } from '../../repository/repository-provider'
 
@@ -397,7 +397,7 @@ function ReadStatus({
   if (error == null)
     return (
       <div className="mb-3 min-h-4 text-xs text-muted-foreground">
-        <LoadingIndicator
+        <Loading
           pending={loading}
           operation={operation}
           label="Loading… Previous results may remain visible."

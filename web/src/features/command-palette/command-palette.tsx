@@ -16,7 +16,7 @@ import type { GraphPage } from '../../lib/types'
 import { cn } from '../../lib/cn'
 import { Time } from '../../components/time'
 import { Row } from '../../components/ui/row'
-import { LoadingIndicator } from '../../components/ui/loading'
+import { Loading } from '../../components/ui/loading'
 import { splitPaletteFileMatchIndices, paletteTextMatches } from './palette-match'
 
 import { FileIcon, FileIconSprite } from '../../components/file-icon'
@@ -531,7 +531,7 @@ export function CommandPalette({
           }}
         />
         <span className="flex size-3.5 shrink-0 items-center text-muted-foreground">
-          <LoadingIndicator
+          <Loading
             pending={open && (commitMode ? commitLoading : fileSearchBusy)}
             operation={commitMode ? `${commitKey}\u0000${commitSkip}` : fileRequestKey}
             settled={!open || (commitMode ? commitError != null : refusal != null)}
@@ -545,7 +545,7 @@ export function CommandPalette({
                 {commitMode ? 'Searching commits' : searching ? 'Searching files' : 'Scanning folder'}
               </span>
             </span>
-          </LoadingIndicator>
+          </Loading>
         </span>
         {commitMode && (
           <button

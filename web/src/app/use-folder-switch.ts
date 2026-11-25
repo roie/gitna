@@ -7,7 +7,7 @@ import {
   startupTraceEnabled,
   type GitnaRepository,
 } from '../repository/repository'
-import { folderDisplayName, LoadingScreen } from './loading-screen'
+import { folderDisplayName, Opening } from './opening'
 import { resolveFolderHref } from './navigation'
 
 const switchStartupStorageKey = 'gitna:switch-start'
@@ -81,7 +81,7 @@ function renderFolderLoadingDocument(newTab: Window, path: string, colorMode: Co
   const host = document.createElement('div')
   document.body.replaceChildren(host)
   const root = createRoot(host)
-  root.render(createElement(LoadingScreen, { path, startedAt: performance.now(), logoURL }))
+  root.render(createElement(Opening, { path, startedAt: performance.now(), logoURL }))
   newTab.addEventListener('pagehide', () => root.unmount(), { once: true })
 }
 

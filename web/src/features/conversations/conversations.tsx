@@ -1,4 +1,4 @@
-import { LoadingIndicator, useFolderOpenDeadline } from '../../components/ui/loading'
+import { Loading, useFolderOpenDeadline } from '../../components/ui/loading'
 import { Status } from '@/components/ui/status'
 import { IconComment, IconFilter } from '@pierre/icons'
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
@@ -110,7 +110,7 @@ export function Conversations({
       />
       {open && (
         <div className="relative min-h-0 flex-1">
-          <LoadingIndicator
+          <Loading
             deadline={initialDeadline}
             pending={model.listPending}
             settled={!model.listPending && model.error != null}
@@ -121,7 +121,7 @@ export function Conversations({
               message="Reading conversations for this folder."
               className="pointer-events-none absolute inset-0 z-10 bg-background"
             />
-          </LoadingIndicator>
+          </Loading>
           {!model.listPending && model.error != null && (
             <Status
               title="Couldn’t load conversations"

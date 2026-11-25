@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LoadingIndicator } from '../../../components/ui/loading'
+import { Loading } from '../../../components/ui/loading'
 import { Status } from '@/components/ui/status'
 
 interface PDFLease {
@@ -139,7 +139,7 @@ export function PDFPreview({
 
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col">
-      <LoadingIndicator
+      <Loading
         pending={attempt > 0 && url == null && error == null}
         operation={`${path}\u0000${attempt}`}
         settled={error != null}
@@ -149,7 +149,7 @@ export function PDFPreview({
           message="Preparing the PDF preview."
           className="pointer-events-none absolute inset-0 z-10 bg-background"
         />
-      </LoadingIndicator>
+      </Loading>
       {error != null ? (
         <Status
           title="Couldn’t load the PDF preview"

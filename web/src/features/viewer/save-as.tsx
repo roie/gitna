@@ -4,7 +4,7 @@ import type { WorktreeFile } from '../../lib/types'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { Modal } from '../../components/modal'
-import { LoadingIndicator } from '../../components/ui/loading'
+import { Loading } from '../../components/ui/loading'
 import { useRepository } from '../../repository/repository-provider'
 
 interface SaveAsProps {
@@ -75,9 +75,9 @@ export function SaveAs({ documentPath, initialPath, onClose, onError, onSaved }:
             size="sm"
             disabled={path.trim().length === 0 || submitting || disabledReason != null}
           >
-            <LoadingIndicator pending={submitting} settled={failed} fallback="Save">
+            <Loading pending={submitting} settled={failed} fallback="Save">
               Saving…
-            </LoadingIndicator>
+            </Loading>
           </Button>
         </div>
       </form>

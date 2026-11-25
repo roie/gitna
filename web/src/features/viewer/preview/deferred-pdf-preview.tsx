@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { LoadingIndicator } from '../../../components/ui/loading'
+import { Loading } from '../../../components/ui/loading'
 import { Status } from '@/components/ui/status'
 
 let previewModule: typeof import('./pdf-preview') | undefined
@@ -33,13 +33,13 @@ export function DeferredPDFPreview({
       className="relative flex h-full min-h-0 flex-col bg-background"
       aria-label="Media preview"
     >
-      <LoadingIndicator pending={result == null} settled={result === true}>
+      <Loading pending={result == null} settled={result === true}>
         <Status
           title="Loading PDF…"
           message="Preparing the PDF preview."
           className="pointer-events-none absolute inset-0 z-10 bg-background"
         />
-      </LoadingIndicator>
+      </Loading>
       {PDFPreview == null ? (
         result === true && (
           <Status

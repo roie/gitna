@@ -3,7 +3,7 @@ import { type SyntheticEvent, useEffect, useRef, useState } from 'react'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { Modal } from '../../components/modal'
-import { LoadingIndicator } from '../../components/ui/loading'
+import { Loading } from '../../components/ui/loading'
 import { useRepository } from '../../repository/repository-provider'
 
 interface EntryDialogProps {
@@ -105,13 +105,13 @@ export function EntryDialog({
               path.trim().length === 0 || submitting || repository.getActionDisabledReason() != null
             }
           >
-            <LoadingIndicator
+            <Loading
               pending={submitting}
               settled={error != null}
               fallback={kind === 'rename' ? 'Rename' : 'Create'}
             >
               Working…
-            </LoadingIndicator>
+            </Loading>
           </Button>
         </div>
       </form>

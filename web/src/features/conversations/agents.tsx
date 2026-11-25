@@ -28,7 +28,7 @@ import {
   suggestName,
 } from '../../lib/conversations'
 import { Button } from '../../components/ui/button'
-import { LoadingIndicator } from '../../components/ui/loading'
+import { Loading } from '../../components/ui/loading'
 import { CHROME_ICON_BUTTON_CLASS } from '../../components/ui/button-styles'
 import {
   DropdownMenu,
@@ -269,7 +269,7 @@ export function Agents({ model }: { model: ConversationsModel }) {
     const download = downloading?.key === row.key ? downloading : null
     if (download?.percent != null) return `Downloading ${download.percent}%`
     return (
-      <LoadingIndicator
+      <Loading
         pending={download != null || connecting === row.key}
         operation={row.key}
         settled={failed === row.key || row.participant != null}
@@ -285,7 +285,7 @@ export function Agents({ model }: { model: ConversationsModel }) {
         }
       >
         {download != null ? 'Downloading…' : 'Connecting…'}
-      </LoadingIndicator>
+      </Loading>
     )
   }
   const select = (row: Row) => {
@@ -569,9 +569,9 @@ export function Agents({ model }: { model: ConversationsModel }) {
                 }).then((ok) => ok && setDialog(null))
               }
             >
-              <LoadingIndicator pending={busy} settled={error != null} fallback="Connect">
+              <Loading pending={busy} settled={error != null} fallback="Connect">
                 Connecting…
-              </LoadingIndicator>
+              </Loading>
             </Button>
           </div>
         </Modal>
@@ -733,9 +733,9 @@ export function Agents({ model }: { model: ConversationsModel }) {
                 )
               }
             >
-              <LoadingIndicator pending={busy} settled={error != null} fallback="Try again">
+              <Loading pending={busy} settled={error != null} fallback="Try again">
                 Checking agent…
-              </LoadingIndicator>
+              </Loading>
             </Button>
           </div>
         </Modal>
@@ -832,9 +832,9 @@ export function Agents({ model }: { model: ConversationsModel }) {
                 />
               </div>
               <Button type="submit" disabled={busy}>
-                <LoadingIndicator pending={busy} settled={error != null} fallback="Add agent">
+                <Loading pending={busy} settled={error != null} fallback="Add agent">
                   Checking agent…
-                </LoadingIndicator>
+                </Loading>
               </Button>
             </form>
           ) : (

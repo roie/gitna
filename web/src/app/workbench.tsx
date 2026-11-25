@@ -51,12 +51,12 @@ import { DraftComment } from '../features/conversations/draft-comment'
 import { relocateDraft } from '../features/conversations/draft-location'
 import { Thread } from '../features/conversations/thread'
 import { GlobalToastHost } from './connection-status'
-import { folderDisplayName, LoadingScreen } from './loading-screen'
+import { folderDisplayName, Opening } from './opening'
 import {
   FOLDER_OPEN_LOADING_DELAY_MS,
   FolderOpenDeadline,
   LOADING_INDICATOR_DELAY_MS,
-  LoadingIndicator,
+  Loading,
   useLoadingIndicatorVisibility,
 } from '../components/ui/loading'
 import {
@@ -1852,9 +1852,9 @@ export function Workbench({
                 {(searchMounted || sidebarMode === 'search') && (
                   <Suspense
                     fallback={
-                      <LoadingIndicator>
+                      <Loading>
                         <div role="status">Loading search…</div>
-                      </LoadingIndicator>
+                      </Loading>
                     }
                   >
                     <FindInFiles
@@ -1927,9 +1927,9 @@ export function Workbench({
                       }}
                     />
                   ) : (
-                    <LoadingIndicator deadline={deadline}>
+                    <Loading deadline={deadline}>
                       <Status className="h-full" title="Loading repository…" />
-                    </LoadingIndicator>
+                    </Loading>
                   )
                 ) : nativePath != null && reviewData == null ? null : repository.snapshot.repository ===
                     false && target == null ? (
@@ -1954,7 +1954,7 @@ export function Workbench({
                     }
                   >
                     {target != null && renderedTargetKeyRef.current !== target.key && (
-                      <LoadingIndicator operation={target.key}>
+                      <Loading operation={target.key}>
                         <div
                           role="status"
                           className="pointer-events-none absolute z-20 max-w-full rounded border border-border bg-background px-3 py-2 text-xs text-muted-foreground"
@@ -1962,7 +1962,7 @@ export function Workbench({
                         >
                           {target.filePath == null ? 'Fetching diff…' : 'Opening file…'}
                         </div>
-                      </LoadingIndicator>
+                      </Loading>
                     )}
                     <div
                       className="h-full min-h-0"
@@ -2247,13 +2247,13 @@ export function Workbench({
         {(paletteMounted || commandPaletteOpen) && (
           <Suspense
             fallback={
-              <LoadingIndicator pending={commandPaletteOpen}>
+              <Loading pending={commandPaletteOpen}>
                 <Status
                   title="Opening command palette…"
                   message="Preparing commands and search."
                   className="pointer-events-none fixed inset-0 z-50"
                 />
-              </LoadingIndicator>
+              </Loading>
             }
           >
             <CommandPalette
@@ -2422,7 +2422,7 @@ export function Workbench({
         )}
       </div>
       {startupLoading && (
-        <LoadingScreen
+        <Opening
           path={decodeURIComponent(window.location.pathname.split('/').filter(Boolean).at(-1) ?? 'folder')}
         />
       )}

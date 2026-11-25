@@ -1,4 +1,4 @@
-import { LoadingIndicator, useFolderOpenDeadline, useLoadingIndicatorVisibility } from '../../components/ui/loading'
+import { Loading, useFolderOpenDeadline, useLoadingIndicatorVisibility } from '../../components/ui/loading'
 import { Status } from '@/components/ui/status'
 import { filterFileTreeSource } from '../../lib/tree-source'
 import { EntryDialog } from './entry-dialog'
@@ -843,13 +843,13 @@ export function Explorer({
             : undefined
         }
         emptyStatus={
-          <LoadingIndicator
+          <Loading
             deadline={initialDeadline}
             pending={!repository.repositoryFilesLoaded}
             settled={repository.repositoryFilesLoaded || repository.repositoryFilesError != null}
           >
             <Status className="h-full" title="Loading files…" />
-          </LoadingIndicator>
+          </Loading>
         }
         footer={
           <>

@@ -1,14 +1,14 @@
 import { GitnaLogo } from '../components/gitna-logo'
-import { LoadingIndicator } from '../components/ui/loading'
+import { Loading } from '../components/ui/loading'
 
 export function folderDisplayName(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path
 }
 
-export function LoadingScreen({ path, startedAt = 0, logoURL }: { path: string; startedAt?: number; logoURL?: string }) {
+export function Opening({ path, startedAt = 0, logoURL }: { path: string; startedAt?: number; logoURL?: string }) {
   const name = folderDisplayName(path)
   return (
-    <LoadingIndicator operation={path} startedAt={startedAt}>
+    <Loading operation={path} startedAt={startedAt}>
       <main
         aria-busy="true"
         aria-labelledby="folder-loading-title"
@@ -36,6 +36,6 @@ export function LoadingScreen({ path, startedAt = 0, logoURL }: { path: string; 
           />
         </div>
       </main>
-    </LoadingIndicator>
+    </Loading>
   )
 }

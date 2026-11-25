@@ -31,7 +31,7 @@ import {
   TooltipTrigger,
 } from '../../components/ui/tooltip'
 import { cn } from '../../lib/cn'
-import { LoadingIndicator, useFolderOpenDeadline, useLoadingIndicator } from '../../components/ui/loading'
+import { Loading, useFolderOpenDeadline, useLoadingIndicator } from '../../components/ui/loading'
 import {
   graphRangeExtractor,
   nextGraphFocusIndex,
@@ -325,7 +325,7 @@ export function Graph({
               onClick={() => void repository.refreshGraph()}
             >
               <IconRefresh className="size-4 md:size-3" />
-              <LoadingIndicator
+              <Loading
                 pending={repository.graphLoaded && graphRefreshing}
                 settled={repository.graphError != null}
               >
@@ -336,7 +336,7 @@ export function Graph({
                   <IconRefresh className="size-4 animate-spin motion-reduce:animate-none md:size-3" />
                   <span className="sr-only">Loading graph…</span>
                 </span>
-              </LoadingIndicator>
+              </Loading>
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -453,13 +453,13 @@ export function Graph({
                 )
               })}
             </div>
-            <LoadingIndicator
+            <Loading
               deadline={initialDeadline}
               pending={!repository.graphLoaded}
               settled={repository.graphLoaded || repository.graphError != null}
             >
               <Status className="absolute inset-0" title="Loading graph…" />
-            </LoadingIndicator>
+            </Loading>
             {repository.graphLoaded && repository.graphRows.length === 0 && (
               <p className="px-8 py-2 text-xs text-muted-foreground">No commits</p>
             )}

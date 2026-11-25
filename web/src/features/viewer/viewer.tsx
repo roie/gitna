@@ -46,7 +46,7 @@ import {
 } from 'react'
 
 import { Button } from '../../components/ui/button'
-import { LoadingIndicator, useLoadingIndicator } from '../../components/ui/loading'
+import { Loading, useLoadingIndicator } from '../../components/ui/loading'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -1096,9 +1096,9 @@ function GitnaHeaderActions({
                 void loadHunks()
               }}
             >
-              <LoadingIndicator pending={loading} operation={revision} fallback="Show hunk actions">
+              <Loading pending={loading} operation={revision} fallback="Show hunk actions">
                 Loading…
-              </LoadingIndicator>
+              </Loading>
             </DropdownMenuItem>
           )}
           {hunks?.map((hunk, index) => (
