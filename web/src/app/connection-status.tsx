@@ -60,6 +60,7 @@ export function GlobalToastHost({
 }) {
   const repository = useRepository()
   const previousState = useRef(repository.connectionState)
+  const everConnected = useRef(repository.connectionState === 'connected')
   const [connectionIncident, setConnectionIncident] = useState(false)
   const [retryAvailable, setRetryAvailable] = useState(false)
   const [retryPending, setRetryPending] = useState(false)
@@ -71,12 +72,15 @@ export function GlobalToastHost({
   useEffect(() => {
     const previous = previousState.current
     if (previous !== state) {
-      setAnnouncement(
-        state === 'connected'
-          ? 'Backend connection restored.'
-          : `${LABELS[state]} ${SUPPORTING[state]}`,
-      )
+      if (everConnected.current || connectionFailure) {
+        setAnnouncement(
+          state === 'connected'
+            ? 'Backend connection restored.'
+            : `${LABELS[state]} ${SUPPORTING[state]}`,
+        )
+      }
       if (state === 'connected') {
+        everConnected.current = true
         setConnectionIncident(false)
         setRetryAvailable(false)
         setRetryPending(false)

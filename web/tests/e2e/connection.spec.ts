@@ -17,6 +17,7 @@ test('healthy filesystem refreshes do not flash connection state or disable file
   const stage = page.getByRole('button', { name: 'Stage file modified.txt' })
   await expect(stage).toBeEnabled()
   const announcement = await connection.locator('[data-connection-announcement]').textContent()
+  expect(announcement).toBe('')
   await connection.evaluate((element) => {
     element.setAttribute('data-observed-states', '')
     new MutationObserver(() => {
