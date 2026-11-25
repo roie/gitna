@@ -502,7 +502,7 @@ export function Home({
             <LoadingIndicator
               pending={loading}
               settled={error != null}
-              className="mt-3 text-center text-sm text-muted-foreground"
+              className="mt-3 text-sm text-muted-foreground"
               label={catalog == null ? 'Loading recent folders…' : 'Refreshing…'}
             />
           </section>
