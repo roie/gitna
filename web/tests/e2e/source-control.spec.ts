@@ -2596,7 +2596,7 @@ test('failed draft backup is visible without blocking local editing', async ({ p
   ).toBeVisible()
 })
 
-test('durable draft recovery restores a new untitled document identity', async ({ page, app }) => {
+test('a recovered draft counts as unsaved without further edits', async ({ page, app }) => {
   await page.route('**/api/v1/drafts', async (route) => {
     if (route.request().method() !== 'GET') {
       await route.continue()
@@ -2623,7 +2623,20 @@ test('durable draft recovery restores a new untitled document identity', async (
   await expect(recovery).toContainText('Untitled-7')
   await recovery.getByRole('button', { name: 'Restore copy' }).click()
   await expect(recovery).toHaveCount(0)
-  await expect(page.getByRole('tab', { name: 'Untitled-7 (Recovered)' })).toBeVisible()
+  const tab = page.getByRole('tab', { name: 'Untitled-7 (Recovered)' })
+  await expect(tab).toBeVisible()
+  const path = page.getByRole('combobox', { name: 'Folder path' })
+  await path.fill(dirname(app.repo))
+  await path.press('Enter')
+  const discard = page.getByRole('alertdialog', { name: 'Discard unsaved changes and switch folder?' })
+  await expect(discard).toContainText('1 unsaved file will be discarded.')
+  await discard.getByRole('button', { name: 'Cancel' }).click()
+  await expect(tab).toBeVisible()
+  const unloadPrevented = await page.evaluate(() => {
+    const event = new Event('beforeunload', { cancelable: true })
+    return !window.dispatchEvent(event)
+  })
+  expect(unloadPrevented).toBe(true)
 })
 
 test('repository files can be edited, created in folders, and renamed', async ({ page, app }) => {

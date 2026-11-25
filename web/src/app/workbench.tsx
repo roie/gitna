@@ -1152,24 +1152,34 @@ export function Workbench({
   useEffect(() => {
     conversationsModel?.setUnsavedCount(dirtyPaths.size)
   }, [conversationsModel, dirtyPaths.size])
+  const getUnsavedCount = useCallback(() => {
+    const drafts = worktreeDraftsRef.current
+    return (
+      drafts.size +
+      repository
+        .untitledDocuments()
+        .filter((document) => document.dirty && !drafts.has(`untitled:${document.id}`)).length
+    )
+  }, [repository])
+  const unsavedCount = getUnsavedCount()
   useEffect(() => {
     onNavigationGuardChange?.(() => {
       if (repository.busy || savingPathRef.current != null) return false
       return (
-        worktreeDraftsRef.current.size === 0 ||
+        getUnsavedCount() === 0 ||
         window.confirm('You have unsaved file changes. Leave this folder and discard them?')
       )
     })
     return () => onNavigationGuardChange?.(null)
-  }, [repository, onNavigationGuardChange])
+  }, [getUnsavedCount, repository, onNavigationGuardChange])
   useEffect(() => {
-    if (dirtyPaths.size === 0) return
+    if (unsavedCount === 0) return
     const protectDrafts = (event: BeforeUnloadEvent) => {
-      if (!allowFolderNavigationRef.current) event.preventDefault()
+      if (!allowFolderNavigationRef.current && getUnsavedCount() > 0) event.preventDefault()
     }
     window.addEventListener('beforeunload', protectDrafts)
     return () => window.removeEventListener('beforeunload', protectDrafts)
-  }, [dirtyPaths.size])
+  }, [getUnsavedCount, unsavedCount])
   const gitnaComparisonActions: GitnaComparisonActions | undefined =
     target?.comparison == null
       ? undefined
@@ -1219,7 +1229,7 @@ export function Workbench({
     closeHome,
     colorMode,
     operationRef: folderSwitchOperationRef,
-    dirty: dirtyPaths.size > 0,
+    getUnsavedCount,
     folderURL,
     onFolderNavigate,
     repository,
@@ -2238,7 +2248,7 @@ export function Workbench({
         {pendingFolderSwitch != null && (
           <Confirm
             title="Discard unsaved changes and switch folder?"
-            message={`${dirtyPaths.size} unsaved ${dirtyPaths.size === 1 ? 'file' : 'files'} will be discarded.`}
+            message={`${unsavedCount} unsaved ${unsavedCount === 1 ? 'file' : 'files'} will be discarded.`}
             confirmLabel="Discard and switch"
             onCancel={() => setPendingFolderSwitch(null)}
             disabledReason={repository.getActionDisabledReason('open-folder')}

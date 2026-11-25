@@ -96,7 +96,7 @@ export function useFolderSwitch({
   operationRef: folderSwitchOperationRef,
   closeHome,
   colorMode,
-  dirty,
+  getUnsavedCount,
   folderURL,
   onFolderNavigate,
   repository,
@@ -108,7 +108,7 @@ export function useFolderSwitch({
   operationRef: RefObject<FolderSwitchOperation | null>
   closeHome: () => void
   colorMode: ColorMode
-  dirty: boolean
+  getUnsavedCount: () => number
   folderURL: string
   onFolderNavigate?: (href: string, signal?: AbortSignal) => Promise<void>
   repository: GitnaRepository
@@ -271,7 +271,7 @@ export function useFolderSwitch({
         if (returnHome) closeHome()
         return
       }
-      if (dirty) {
+      if (getUnsavedCount() > 0) {
         setPendingFolderSwitch({
           focusTarget:
             document.activeElement instanceof HTMLElement ? document.activeElement : null,
@@ -282,7 +282,14 @@ export function useFolderSwitch({
       }
       await performFolderSwitch(path, returnHome)
     },
-    [closeHome, dirty, performFolderSwitch, repository, setHomeSwitchError, setReviewActionError],
+    [
+      closeHome,
+      getUnsavedCount,
+      performFolderSwitch,
+      repository,
+      setHomeSwitchError,
+      setReviewActionError,
+    ],
   )
 
   return {
