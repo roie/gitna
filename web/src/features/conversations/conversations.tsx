@@ -1,5 +1,5 @@
 import { LoadingIndicator, useFolderOpenDeadline } from '../../components/ui/loading'
-import { CenteredStatus } from '../viewer/review-status'
+import { CenteredStatus } from '@/components/ui/centered-status'
 import { IconComment, IconFilter } from '@pierre/icons'
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
 import { Agents } from './agents'

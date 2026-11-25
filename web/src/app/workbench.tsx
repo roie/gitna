@@ -22,7 +22,8 @@ import {
 
 import { WorkbenchHeader } from './workbench-header'
 import { Sidebar } from './sidebar'
-import { CenteredStatus, ReviewStatus } from '../features/viewer/review-status'
+import { CenteredStatus } from '@/components/ui/centered-status'
+import { ReviewStatus } from '../features/viewer/review-status'
 import { useViewSettings } from '../features/viewer/use-view-settings'
 import {
   Viewer,

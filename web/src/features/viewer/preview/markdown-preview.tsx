@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent 
 import { useStableCallback } from '@pierre/diffs/react'
 import { useMarkdownTheme } from '../../../lib/theme/markdown-theme'
 import { renderMarkdownPreview, resolveRepositoryPath } from './render-markdown'
-import { CenteredStatus } from '../review-status'
+import { CenteredStatus } from '@/components/ui/centered-status'
 
 export type MarkdownViewMode = 'editor' | 'preview' | 'split'
 

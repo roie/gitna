@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { LoadingIndicator } from '../../../components/ui/loading'
-import { CenteredStatus } from '../review-status'
+import { CenteredStatus } from '@/components/ui/centered-status'
 
 interface PDFLease {
   token: string

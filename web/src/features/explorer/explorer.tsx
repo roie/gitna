@@ -1,5 +1,5 @@
 import { LoadingIndicator, useFolderOpenDeadline, useLoadingIndicatorVisibility } from '../../components/ui/loading'
-import { CenteredStatus } from '../viewer/review-status'
+import { CenteredStatus } from '@/components/ui/centered-status'
 import { filterFileTreeSource } from '../../lib/tree-source'
 import { EntryDialog } from './entry-dialog'
 import { IconEllipsis, IconFileTree, IconFilter, IconRefresh, IconXSquircle } from '@pierre/icons'

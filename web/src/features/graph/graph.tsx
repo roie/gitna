@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { CenteredStatus } from '../viewer/review-status'
+import { CenteredStatus } from '@/components/ui/centered-status'
 import type { GraphRow } from '../../repository/graph-lanes'
 import type { CommitFile } from '../../lib/types'
 import { Button } from '../../components/ui/button'
