@@ -229,6 +229,34 @@ describe('GitnaRepository action guards', () => {
     vi.unstubAllGlobals()
   })
 
+  it('does not lock controls while a folder the server accepted makes its first connection', () => {
+    const repository = new GitnaRepository(api())
+    repository.serverReachable = true
+    expect(repository.getActionDisabledReason()).toBeNull()
+    repository.connectionState = 'reconciling'
+    expect(repository.getActionDisabledReason()).toBeNull()
+    repository.connectionError = 'Snapshot failed'
+    expect(repository.getActionDisabledReason()).toContain('Snapshot failed')
+    repository.connectionError = null
+    repository.connectionState = 'reconnecting'
+    expect(repository.getActionDisabledReason()).toContain('interrupted')
+  })
+
+  it('locks controls again after an accepted folder has connected and then lost the backend', async () => {
+    const { repository } = await readyRepository(api())
+    repository.serverReachable = true
+    repository.connectionState = 'reconciling'
+    expect(repository.getActionDisabledReason()).toContain('Refreshing backend state')
+  })
+
+  it('shows controls enabled during a folder switch but still refuses actions', () => {
+    const repository = new GitnaRepository(api())
+    repository.serverReachable = true
+    repository.validatingFolder = true
+    expect(repository.getActionDisabledReason('display')).toBeNull()
+    expect(repository.getActionDisabledReason()).toBe('Wait for the folder switch to finish.')
+  })
+
   it('reports truthful reasons with busy and disposal precedence', async () => {
     const repository = new GitnaRepository(api())
     expect(repository.getActionDisabledReason()).toBe(

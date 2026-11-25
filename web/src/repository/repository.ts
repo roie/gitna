@@ -387,9 +387,19 @@ export class GitnaRepository {
   }
 
   validatingFolder = false
+  /** The server already accepted this folder, so its first connection must not lock the controls. */
+  serverReachable = false
+  private hasConnected = false
   firstSnapshotAt: number | null = null
 
-  getActionDisabledReason(policy: 'backend' | 'open-folder' = 'backend'): string | null {
+  /**
+   * 'display' is what controls show: the same as 'backend' without the folder
+   * switch lock, which the inert workbench already enforces, so a pending switch
+   * does not flash controls disabled.
+   */
+  getActionDisabledReason(
+    policy: 'backend' | 'open-folder' | 'display' = 'backend',
+  ): string | null {
     if (this.disposed) return 'This repository view is closed. Reopen Gitna to continue.'
     if (this.busy) {
       const label = this.activeOpLabel
@@ -398,7 +408,16 @@ export class GitnaRepository {
         : `Another operation is in progress (${label}). Wait for it to finish.`
     }
     if (policy === 'open-folder') return null
-    if (this.validatingFolder) return 'Wait for the folder switch to finish.'
+    if (policy === 'backend' && this.validatingFolder)
+      return 'Wait for the folder switch to finish.'
+    if (
+      this.serverReachable &&
+      !this.hasConnected &&
+      (this.connectionState === 'connecting' ||
+        (this.connectionState === 'reconciling' && this.connectionError == null))
+    ) {
+      return null
+    }
     switch (this.connectionState) {
       case 'connected':
         return null
@@ -1120,6 +1139,7 @@ export class GitnaRepository {
   private setConnectionState(state: ConnectionState, error: string | null = null): void {
     this.connectionState = state
     this.connectionError = error
+    if (state === 'connected') this.hasConnected = true
     this.emit()
   }
 
@@ -2455,7 +2475,7 @@ export class GitnaRepository {
   }
 
   revealFolder(): Promise<void> {
-    const reason = this.getActionDisabledReason()
+    const reason = this.getActionDisabledReason('display')
     if (reason != null) return Promise.reject(new ActionGuardError(reason))
     return this.api.revealFolder()
   }

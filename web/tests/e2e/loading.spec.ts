@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Page, Route } from '@playwright/test'
@@ -270,6 +271,7 @@ test('typing in destination chrome before snapshot prevents focus stealing', asy
     await input.fill(dest)
     await input.press('Enter')
     const route = await pending.request
+    await expect.poll(() => page.url()).toContain('focus-before-snapshot')
     await expect(input).toHaveValue(dest)
     await input.press('End')
     await input.pressSequentially('/typed')
@@ -876,9 +878,10 @@ for (const speed of ['fast', 'slow'] as const) {
       const box = await review.boundingBox()
       await input.press('Enter')
       const route = await pending.request
+      await page.clock.runFor(150)
       await expect.poll(() => page.url()).not.toBe(app.url)
       await expect(input).toHaveValue(folder)
-      await page.clock.runFor(slow ? 799 : 100)
+      await page.clock.runFor(slow ? 649 : 100)
       await expect(status).toHaveCount(0)
       if (slow) {
         await page.clock.runFor(2)
@@ -1087,4 +1090,51 @@ test('SVG preview keeps its image mounted during pending revisions', async ({ pa
   await expect(image).toHaveAttribute('src', /utf-8,%20/)
   expect(await original!.evaluate((element) => element.isConnected)).toBe(true)
   await expect(page.getByText('Updating SVG preview…', { exact: true })).toHaveCount(0)
+})
+
+test('switching between two clean repositories never blinks the chrome', async ({ page, app }) => {
+  const folders = ['clean-a', 'clean-b'].map((name) => join(dirname(app.repo), name))
+  for (const folder of folders) {
+    mkdirSync(folder)
+    writeFileSync(join(folder, 'file.txt'), `${folder}\n`)
+    for (const args of [
+      ['init', '-q', '-b', 'main'],
+      ['add', '.'],
+      ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'init'],
+    ]) {
+      execFileSync('git', args, { cwd: folder })
+    }
+  }
+  await page.goto(app.url)
+  const input = page.getByRole('combobox', { name: 'Folder path' })
+  const open = async (folder: string) => {
+    await input.fill(folder)
+    await input.press('Enter')
+    await expect(input).toHaveValue(folder)
+    await expect(page.getByRole('heading', { name: 'Working tree clean' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Refresh Graph' })).toBeEnabled()
+  }
+  await open(folders[0]!)
+  await page.evaluate(() => {
+    const frames: string[] = []
+    Object.assign(window, { frames })
+    const loop = () => {
+      const reveal = document.querySelector<HTMLButtonElement>(
+        'button[aria-label="Reveal folder in file manager"]',
+      )
+      const review = document.querySelector<HTMLElement>('[aria-label="Review"]')
+      const fetchButton = document.querySelector<HTMLButtonElement>('button[aria-label="Fetch"]')
+      if (reveal == null || reveal.disabled) frames.push('reveal unavailable')
+      if (fetchButton == null || fetchButton.disabled) frames.push('fetch unavailable')
+      if (review == null || !review.innerText.includes('Working tree clean')) {
+        frames.push('review text missing')
+      }
+      requestAnimationFrame(loop)
+    }
+    requestAnimationFrame(loop)
+  })
+  await open(folders[1]!)
+  await open(folders[0]!)
+  await page.waitForTimeout(300)
+  expect(await page.evaluate(() => (window as unknown as { frames: string[] }).frames)).toEqual([])
 })

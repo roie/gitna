@@ -35,7 +35,7 @@ export function OperationModal({ kind, onClose, onConfirm, onError }: OperationM
       mounted.current = false
     }
   }, [])
-  const disabledReason = repository.getActionDisabledReason()
+  const disabledReason = repository.getActionDisabledReason('display')
 
   useEffect(() => {
     if (repository.remotes.includes(remote)) return

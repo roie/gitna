@@ -165,7 +165,7 @@ export function ChangeSection({
     () => new Map(changes.map((change) => [change.path, change])),
     [changes],
   )
-  const disabledReason = repository.getActionDisabledReason()
+  const disabledReason = repository.getActionDisabledReason('display')
   const selectedPath =
     repository.selection?.scope === scope ? repository.selection.change.path : null
   const discardChanges = useCallback(

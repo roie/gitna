@@ -1058,7 +1058,7 @@ export function Workbench({
     handleViewerReady()
   }, [handleViewerReady, imageDiff, reviewData, selectedImageRequest, viewerAvailable])
 
-  const backendDisabledReason = repository.getActionDisabledReason()
+  const backendDisabledReason = repository.getActionDisabledReason('display')
   const openFolderDisabledReason = repository.getActionDisabledReason('open-folder')
   const workingScope =
     target?.request?.scope === 'staged' || target?.request?.scope === 'unstaged'
@@ -1948,7 +1948,8 @@ export function Workbench({
                 ) : nativePath != null && reviewData == null ? null : repository.snapshot
                     .repository === false && target == null ? (
                   <FolderEmptyState />
-                ) : surfaceState === 'ready' &&
+                ) : (surfaceState === 'ready' ||
+                    (surfaceState === 'fetching' && scopeKnownEmpty)) &&
                   ((scopeKnownEmpty && !draftOpen) ||
                     (reviewData != null && reviewData.items.length === 0)) ? (
                   <GitnaEmptyState scope={target?.request?.scope} />

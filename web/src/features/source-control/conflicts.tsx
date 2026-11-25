@@ -13,7 +13,7 @@ export function Conflicts({ onError }: { onError: (error: string | null) => void
     operation !== 'revert'
   )
     return null
-  const disabledReason = repository.getActionDisabledReason()
+  const disabledReason = repository.getActionDisabledReason('display')
   const labels: Record<string, string> = {
     merge: 'Merge in progress',
     rebase: 'Rebase in progress',

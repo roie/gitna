@@ -41,7 +41,7 @@ export function SourceControlHeaderActions({
   const [moreOpen, setMoreOpen] = useState(false)
   const [publishBranch, setPublishBranch] = useState<string | null>(null)
   const fetching = repository.activeOp === 'Fetching'
-  const disabledReason = repository.getActionDisabledReason()
+  const disabledReason = repository.getActionDisabledReason('display')
   const fetchRefreshVisible = useLoadingIndicatorVisibility(fetching)
   const [publishRemote, setPublishRemote] = useState('')
   const remotes = repository.remotes

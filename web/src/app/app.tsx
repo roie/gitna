@@ -7,6 +7,22 @@ import { WorkerPoolContext } from './worker-pool'
 
 type ReviewUI = typeof import('./workbench').Workbench
 
+// How long the old folder stays on screen while the new folder's first read finishes.
+const FIRST_READ_WAIT_MS = 150
+
+function firstReadOrDeadline(first: Promise<void>, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', finish)
+      resolve()
+    }
+    const timer = setTimeout(finish, FIRST_READ_WAIT_MS)
+    signal?.addEventListener('abort', finish)
+    void first.then(finish, finish)
+  })
+}
+
 type Destination = {
   folderURL: string
   openedAt?: number
@@ -47,6 +63,10 @@ export function App({
       if (target.origin !== window.location.origin) throw new Error('Invalid folder origin')
       if (signal?.aborted) return
       const openedAt = performance.now()
+      const prepared = createFolderRepository(target.href)
+      prepared.serverReachable = true
+      await firstReadOrDeadline(prepared.refreshCurrentFolder(), signal)
+      if (signal?.aborted) return
       window.history.pushState(
         {
           gitnaFolderIndex: ++historyIndex.current,
@@ -61,8 +81,6 @@ export function App({
       setHomeOpen(false)
       setFocusFolderOnReady(true)
       setSearchRequest(0)
-      const prepared = createFolderRepository(target.href)
-      void prepared.refreshCurrentFolder()
       setDestination({ folderURL: target.href, folderPath, openedAt, prepared })
     },
     [],

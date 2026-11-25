@@ -599,7 +599,7 @@ const CommitRow = memo(function CommitRow({
   const repository = useRepository()
   const open = repository.expanded[row.commit.oid] === true
   const shortOid = row.commit.oid.slice(0, 8)
-  const disabledReason = repository.getActionDisabledReason()
+  const disabledReason = repository.getActionDisabledReason('display')
   const files = repository.commitFiles[row.commit.oid]
   const filesLoading = repository.filesLoading[row.commit.oid] === true
   const filesLoadingVisible = useLoadingIndicator(open && filesLoading, row.commit.oid)

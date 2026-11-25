@@ -191,7 +191,7 @@ export function RepositoryContextMenu({
   onReveal: (path: string) => void
 }) {
   const repository = useRepository()
-  const disabledReason = repository.getActionDisabledReason()
+  const disabledReason = repository.getActionDisabledReason('display')
   const closeForDialog = () => context.close({ restoreFocus: false })
   return (
     <DropdownMenu
@@ -351,7 +351,7 @@ export function RepositoryHeaderActions({
   view: RepositoryViewMode
 }) {
   const repository = useRepository()
-  const disabledReason = repository.getActionDisabledReason()
+  const disabledReason = repository.getActionDisabledReason('display')
   const cancelExpansion = useRef<(() => void) | null>(null)
   useEffect(
     () => () => {

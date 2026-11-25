@@ -33,7 +33,7 @@ export function BranchPicker({
   run: (action: () => Promise<void>) => Promise<void>
 }) {
   const repository = useRepository()
-  const disabledReason = repository.getActionDisabledReason()
+  const disabledReason = repository.getActionDisabledReason('display')
   const [branchQuery, setBranchQuery] = useState('')
   const [branchMenuOpen, setBranchMenuOpen] = useState(false)
   const branchMenuContent = useRef<HTMLDivElement>(null)

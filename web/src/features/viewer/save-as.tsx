@@ -41,7 +41,7 @@ export function SaveAs({ documentPath, initialPath, onClose, onError, onSaved }:
     }
   }
 
-  const disabledReason = repository.getActionDisabledReason()
+  const disabledReason = repository.getActionDisabledReason('display')
 
   return (
     <Modal title="Save As" onClose={onClose}>

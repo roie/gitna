@@ -112,7 +112,7 @@ export function SourceControl({
     }
   }, [amend, commitMessage, repository, setCommitMessage, setLocalError])
 
-  const backendDisabledReason = repository.getActionDisabledReason()
+  const backendDisabledReason = repository.getActionDisabledReason('display')
   return (
     <>
       <section
