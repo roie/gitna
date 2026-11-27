@@ -135,9 +135,10 @@ function inside(folder: string, path: string) {
 
 type Dialog = 'add' | 'auth' | 'remove' | 'forget' | 'rename' | null
 
-const requiresNode = (s: AgentSetup) => s.requiresNode || s.download?.requiresNode === true
+const requiresNode = (s: AgentSetup) => s.download?.requiresNode ?? s.requiresNode
 const downloads = (s?: AgentSetup) => s?.download != null && !s.download.requiresNode
-const quote = (part: string) => (/[\s"']/.test(part) ? `"${part}"` : part)
+const quote = (part: string) =>
+  part !== '' && !/[\p{White_Space}"']/u.test(part) ? part : `'${part.replaceAll("'", `'"'"'`)}'`
 
 interface Row {
   key: string
@@ -324,7 +325,8 @@ export function Agents({ model }: { model: ConversationsModel }) {
       })
     }
   }
-  const chooseModel = (definition: AgentDefinition) => {
+  const chooseModel = (definition: AgentDefinition | null) => {
+    if (definition == null) return
     setDialog(null)
     setMenu(true)
     setPanel({ row: { key: definition.id, name: definition.name, definition } })
@@ -655,7 +657,7 @@ export function Agents({ model }: { model: ConversationsModel }) {
                       void connect('auth', pending.name, {
                         ...pending.request,
                         authMethod: method.id,
-                      }).then((ok) => ok && setDialog(null))
+                      }).then(chooseModel)
                     }
                   >
                     {method.name}
@@ -667,11 +669,7 @@ export function Agents({ model }: { model: ConversationsModel }) {
               type="button"
               variant="ghost"
               disabled={busy}
-              onClick={() =>
-                void connect('auth', pending.name, pending.request).then(
-                  (ok) => ok && setDialog(null),
-                )
-              }
+              onClick={() => void connect('auth', pending.name, pending.request).then(chooseModel)}
             >
               <Loading pending={busy} settled={error != null} fallback="Try again">
                 Checking agent…
@@ -695,7 +693,7 @@ export function Agents({ model }: { model: ConversationsModel }) {
                       name: agentName,
                       command: picked == null ? command : commandOf(picked),
                     })
-              ).then((added) => added != null && chooseModel(added))
+              ).then(chooseModel)
             }}
           >
             <p className="m-0 text-sm text-muted-foreground">

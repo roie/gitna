@@ -1059,6 +1059,23 @@ async function addNative(page: Page, name: string, mode: string) {
   await page.keyboard.press('Escape')
 }
 
+test('a second copy keeps empty arguments and literal quotes', async ({ page, app }) => {
+  await page.goto(app.url)
+  await addNative(page, 'Original', `reply "" '--config={"mode":"fast"}' "it's ready"`)
+  await (await agentsButton(page)).click()
+  await page.getByRole('menuitem', { name: 'Add agent…' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add agent' })
+  await dialog.getByRole('button', { name: /^Agent / }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Original', exact: true }).click()
+  const result = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && r.url().endsWith('/conversations/agents'),
+  )
+  await dialog.getByRole('button', { name: 'Add agent', exact: true }).click()
+  const { definition } = await (await result).json()
+  expect(definition.name).toBe('Original 2')
+  expect(definition.args.slice(1)).toEqual(['reply', '', '--config={"mode":"fast"}', "it's ready"])
+})
+
 test('Add agent picks an agent, waits for its install, and adds a second one under its own name', async ({
   page,
   app,
@@ -1188,9 +1205,12 @@ test('agents connect after one confirmation, stay remembered in other repositori
     const signIn = page.getByRole('dialog', { name: 'Sign in to goose' })
     await signIn.getByRole('button', { name: 'Sign in', exact: true }).click()
     await expect(signIn).toHaveCount(0)
+    await expect(page.getByRole('menuitem', { name: 'Model for goose' })).toBeVisible()
+    await page.keyboard.press('Escape')
     await agents.click()
     await expect(row('goose')).toContainText('Connected')
 
+    await expect(row('Claude')).toContainText('Download')
     await row('Claude').click()
     const download = page.getByRole('dialog', { name: 'Add agent' })
     await expect(download).toContainText('/claude-agent-acp/releases/download/v0.108.0/')
@@ -1220,7 +1240,7 @@ test('agents connect after one confirmation, stay remembered in other repositori
     await expect(page.getByRole('menuitem', { name: /^OpenCode/ })).toContainText('Connected')
     await page.keyboard.press('Escape')
     expect(readdirSync(stores)).toHaveLength(before)
-    expect(runs()).toEqual(['opencode', 'opencode', 'goose', 'goose'])
+    expect(runs()).toEqual(['opencode', 'opencode', 'goose', 'goose', 'goose'])
     const thread = await nativeThread(page, '@OpenCode Explain this')
     await expect(thread.getByText('Reply from reply', { exact: true })).toBeVisible()
     expect(runs().filter((r) => r === 'opencode')).toHaveLength(3)
