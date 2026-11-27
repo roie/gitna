@@ -61,7 +61,7 @@
   --secondary-foreground: #0a0a0a;
   --muted: #f4f4f5;
   --muted-foreground: #71717a;
-  --accent: #f4f4f5;
+  --accent: rgb(10 10 10 / 14%);
   --accent-foreground: #0a0a0a;
   --destructive: #be123c;
   --border: rgb(0 0 0 / 10%);

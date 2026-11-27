@@ -183,7 +183,7 @@ const DropdownMenuItem = React.forwardRef<
       ref={ref}
       className={cn(
         'focus:bg-accent focus:text-accent-foreground relative flex cursor-default items-center rounded-md px-3 py-1.5 text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-        selected && 'bg-accent text-accent-foreground',
+        selected && 'bg-accent/50 text-accent-foreground',
         variant === 'danger' &&
           'text-destructive focus:bg-destructive/15 focus:text-destructive dark:text-destructive dark:focus:bg-destructive/15 dark:focus:text-destructive',
         inset && 'pl-8',

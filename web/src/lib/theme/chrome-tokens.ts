@@ -27,7 +27,6 @@ export interface ChromeTokens {
   surface: string;
   surfaceBorder: string;
   surfaceHover: string;
-  surfaceSelected: string;
 }
 
 // Muted-text floor (WCAG AA normal text); used to decide whether the theme's
@@ -133,7 +132,6 @@ export function deriveChromeTokens(theme: ThemeLike): ChromeTokens | undefined {
     surface: `color-mix(in srgb, ${fg} 7%, ${cardBase})`,
     surfaceBorder: `color-mix(in srgb, ${fg} 18%, ${cardBase})`,
     surfaceHover: `color-mix(in srgb, ${fg} 14%, ${cardBase})`,
-    surfaceSelected: `color-mix(in srgb, ${fg} 20%, ${cardBase})`,
   });
   cache.set(theme, tokens);
   return tokens;

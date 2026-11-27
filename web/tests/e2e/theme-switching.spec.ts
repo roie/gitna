@@ -1,19 +1,51 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { Locator } from '@playwright/test'
 import { expect, test } from './fixtures.js'
 
-test('the theme settings button has a visible hover background in light mode', async ({
-  page,
-  app,
-}) => {
-  await page.emulateMedia({ colorScheme: 'light' })
-  await page.goto(app.url)
+function backgroundPixel(locator: Locator) {
+  return locator.evaluate((element) => {
+    const canvas = document.createElement('canvas')
+    const context = canvas.getContext('2d')!
+    const layers = []
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      layers.unshift(getComputedStyle(node).backgroundColor)
+    }
+    for (const layer of layers) {
+      context.fillStyle = layer
+      context.fillRect(0, 0, 1, 1)
+    }
+    return Array.from(context.getImageData(0, 0, 1, 1).data)
+  })
+}
 
-  const trigger = page.getByRole('button', { name: 'Theme settings' })
-  await expect(trigger).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-  await trigger.hover()
-  await expect(trigger).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-})
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`theme picker controls show hover feedback in ${colorScheme} mode`, async ({ page, app }) => {
+    await page.emulateMedia({ colorScheme })
+    await page.goto(app.url)
+    await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme)
+
+    const expectHoverFill = async (control: Locator) => {
+      const resting = await backgroundPixel(control)
+      await control.hover()
+      await expect.poll(() => backgroundPixel(control)).not.toEqual(resting)
+    }
+
+    const trigger = page.getByRole('button', { name: 'Theme settings' })
+    await expectHoverFill(trigger)
+    await trigger.click()
+
+    const menu = page.getByRole('menu')
+    await expectHoverFill(menu.getByRole('button', { name: 'Light', exact: true }))
+    const themeList = menu.getByRole('menuitem', { name: 'pierre-light-soft' })
+    await expectHoverFill(themeList)
+    await themeList.click()
+
+    await menu.getByRole('menuitem', { name: 'Light theme' }).hover()
+    const selected = menu.getByRole('menuitemradio', { checked: true })
+    await expectHoverFill(selected)
+  })
+}
 
 test('an open editable file follows a dark to light theme round trip', async ({ page, app }) => {
   writeFileSync(join(app.repo, 'theme.ts'), 'export const answer = 42\n')

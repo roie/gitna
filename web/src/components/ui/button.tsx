@@ -23,7 +23,7 @@ const buttonVariants = cva(
         muted:
           'bg-secondary text-accent-foreground/75 hover:text-accent-foreground',
         ghost:
-          'border bg-transparent border-transparent hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50',
+          'border bg-transparent border-transparent hover:bg-accent hover:text-accent-foreground',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {
