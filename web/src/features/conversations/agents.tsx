@@ -1,7 +1,6 @@
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
 import {
   IconBox,
-  IconCheck,
   IconChevronSm,
   IconEllipsis,
   IconPencil,
@@ -30,7 +29,7 @@ import { Button } from '../../components/ui/button'
 import { Loading } from '../../components/ui/loading'
 import {
   DropdownMenu,
-  DropdownMenuBackItem,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -39,6 +38,7 @@ import {
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu'
 import { Input } from '../../components/ui/input'
+import { Choices } from '../../components/ui/choices'
 import { Modal } from '../../components/modal'
 import claude from './agent-logos/claude.svg?raw'
 import codex from './agent-logos/codex.svg?raw'
@@ -48,7 +48,6 @@ import gemini from './agent-logos/gemini.svg?raw'
 import goose from './agent-logos/goose.svg?raw'
 import opencode from './agent-logos/opencode.svg?raw'
 import qwen from './agent-logos/qwen.svg?raw'
-import { Pane } from '../../components/ui/pane'
 
 const PROGRAM_LOGOS: Record<string, string> = {
   'claude-agent-acp': claude,
@@ -104,46 +103,29 @@ function ModelPicker({
           ...list.options,
         ]
   return (
-    <>
-      <DropdownMenuBackItem onBack={onBack}>
-        <IconBox aria-hidden="true" className="size-4" />
-        <span className="flex-1 truncate">Model for {definition.name}</span>
-      </DropdownMenuBackItem>
+    <Choices
+      header={
+        <>
+          <IconBox aria-hidden="true" className="size-4" />
+          <span className="flex-1 truncate">Model for {definition.name}</span>
+        </>
+      }
+      choices={choices}
+      current={current}
+      onBack={onBack}
+      onPick={onChoose}
+    >
       {listing?.error != null && (
         <p role="alert" className={`${note} max-w-72 text-destructive`}>
           {listing.error}
         </p>
       )}
-      {list == null ? (
-        listing?.error == null && (
-          <p role="status" className={`${note} text-muted-foreground`}>
-            Starting {definition.name} to list its models…
-          </p>
-        )
-      ) : (
-        <Pane className="mt-1 max-h-[320px]">
-          {choices.map((m) => (
-            <DropdownMenuItem
-              key={m.id}
-              role="menuitemradio"
-              aria-checked={current === m.id}
-              selected={current === m.id}
-              onSelect={(event) => {
-                event.preventDefault()
-                onChoose(m.id)
-              }}
-            >
-              <span className="flex-1 truncate">{m.name}</span>
-              {current === m.id ? (
-                <IconCheck className="ml-auto" />
-              ) : (
-                <div className="ml-2 h-4 w-4" />
-              )}
-            </DropdownMenuItem>
-          ))}
-        </Pane>
+      {list == null && listing?.error == null && (
+        <p role="status" className={`${note} text-muted-foreground`}>
+          Starting {definition.name} to list its models…
+        </p>
       )}
-    </>
+    </Choices>
   )
 }
 
@@ -151,7 +133,11 @@ function inside(folder: string, path: string) {
   return path.startsWith(folder) && /[\\/]/.test(path.charAt(folder.length))
 }
 
-type Dialog = 'add' | 'auth' | 'confirm' | 'download' | 'remove' | 'forget' | 'rename' | null
+type Dialog = 'add' | 'auth' | 'remove' | 'forget' | 'rename' | null
+
+const requiresNode = (s: AgentSetup) => s.requiresNode || s.download?.requiresNode === true
+const downloads = (s?: AgentSetup) => s?.download != null && !s.download.requiresNode
+const quote = (part: string) => (/[\s"']/.test(part) ? `"${part}"` : part)
 
 interface Row {
   key: string
@@ -160,6 +146,16 @@ interface Row {
   definition?: AgentDefinition
   found?: FoundAgent
   setup?: AgentSetup
+}
+
+function AgentLabel({ row, note }: { row: Row; note?: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <AgentIcon row={row} />
+      <span className="truncate">{row.name}</span>
+      {note != null && <span className="text-xs text-muted-foreground">{note}</span>}
+    </span>
+  )
 }
 
 export function Agents({ model }: { model: ConversationsModel }) {
@@ -177,9 +173,10 @@ export function Agents({ model }: { model: ConversationsModel }) {
   const [downloading, setDownloading] = useState<{ key: string; percent: number | null } | null>(
     null,
   )
-  const [downloadFor, setDownloadFor] = useState<AgentSetup | null>(null)
   const [removing, setRemoving] = useState<{ row: Row; adapter: InstalledAdapter } | null>(null)
   const [panel, setPanel] = useState<{ row: Row } | null>(null)
+  const [choice, setChoice] = useState('')
+  const [checked, setChecked] = useState(false)
   const [renaming, setRenaming] = useState<AgentDefinition | null>(null)
   const [forgetting, setForgetting] = useState<Row | null>(null)
   const [listing, setListing] = useState<{ definition: string; error?: string } | null>(null)
@@ -189,11 +186,9 @@ export function Agents({ model }: { model: ConversationsModel }) {
   const [connecting, setConnecting] = useState<string | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState<FoundAgent | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [methods, setMethods] = useState<AuthMethod[]>([])
   const [pending, setPending] = useState<{ name: string; request: AddAgent } | null>(null)
-  const [added, setAdded] = useState<AgentDefinition | null>(null)
   const refresh = async () => {
     const settings = await model.api.settings()
     setDefinitions(settings.agents)
@@ -222,23 +217,25 @@ export function Agents({ model }: { model: ConversationsModel }) {
     setPending({ name: agentName, request })
     setConnecting(key)
     setFailed(null)
-    const connected = await attempt(async () => {
-      const result = await model.addAgent(request)
-      setAdded(result.definition)
+    let added: AgentDefinition | null = null
+    await attempt(async () => {
+      added = (await model.addAgent(request)).definition
       await refresh()
     })
     setConnecting(null)
-    if (!connected) setFailed(key)
-    return connected
+    if (added == null) setFailed(key)
+    return added
   }
   const openDialog = (next: Dialog) => {
     setError(null)
-    setAdded(null)
     setDialog(next)
   }
-  const openAdd = () => {
+  const openAdd = (key?: string) => {
+    setChoice(key ?? choices[0]?.key ?? '')
+    setChecked(false)
     setName('')
     setCommand('')
+    setMenu(false)
     openDialog('add')
   }
   const known = [...available, ...setup]
@@ -273,9 +270,13 @@ export function Agents({ model }: { model: ConversationsModel }) {
             ? "Couldn't connect"
             : row.participant != null
               ? 'Connected'
-              : row.setup?.download?.requiresNode
-                ? 'Requires Node.js'
-                : '')
+              : row.setup == null
+                ? ''
+                : requiresNode(row.setup)
+                  ? 'Requires Node.js'
+                  : downloads(row.setup)
+                    ? 'Download'
+                    : 'Not installed')
         }
       >
         {download != null ? 'Downloading…' : 'Connecting…'}
@@ -286,33 +287,24 @@ export function Agents({ model }: { model: ConversationsModel }) {
     if (row.participant != null) setExpanded(expanded === row.key ? null : row.key)
     else if (row.definition != null)
       void connect(row.key, row.name, { definition: row.definition.id })
-    else if (row.found != null) {
-      setConfirming(row.found)
-      setMenu(false)
-      openDialog('confirm')
-    } else if (row.setup?.download != null && !row.setup.download.requiresNode) {
-      setDownloadFor(row.setup)
-      setMenu(false)
-      openDialog('download')
-    } else {
-      setMenu(false)
-      openAdd()
-    }
+    else openAdd(row.key)
   }
-  const install = (s: AgentSetup) =>
-    attempt(async () => {
+  const install = async (s: AgentSetup, agentName = s.name) => {
+    let added: AgentDefinition | null = null
+    await attempt(async () => {
       setDownloading({ key: s.command, percent: s.download?.source.startsWith('npm ') ? null : 0 })
       try {
         const found = await model.api.installAdapter(s.program, (percent) =>
           setDownloading({ key: s.command, percent }),
         )
         setDownloading(null)
-        if (await connect(s.command, found.name, { name: found.name, command: found.command }))
-          setDialog(null)
+        added = await connect(s.command, agentName, { name: agentName, command: found.command })
       } finally {
         setDownloading(null)
       }
     })
+    return added
+  }
   const adapterOf = (row: Row) =>
     adapters.find((a) => inside(a.folder, row.definition?.executable ?? ''))
   const loadModels = async (definition: AgentDefinition) => {
@@ -331,6 +323,12 @@ export function Agents({ model }: { model: ConversationsModel }) {
               : String(error),
       })
     }
+  }
+  const chooseModel = (definition: AgentDefinition) => {
+    setDialog(null)
+    setMenu(true)
+    setPanel({ row: { key: definition.id, name: definition.name, definition } })
+    void loadModels(definition)
   }
   const modelName = (definition: AgentDefinition) => {
     const current = definition.model || definition.models?.default
@@ -353,6 +351,29 @@ export function Agents({ model }: { model: ConversationsModel }) {
       await refresh()
     })
   const hint = 'text-xs text-muted-foreground'
+  const commandOf = (row: Row) =>
+    row.found?.command ??
+    (row.definition != null
+      ? [row.definition.executable, ...row.definition.args].map(quote).join(' ')
+      : '')
+  const options: Row[] = [
+    ...available.map((f) => ({ key: f.executable, name: f.name, found: f })),
+    ...definitions.map((d) => ({ key: d.id, name: d.name, definition: d })),
+    ...setup.map((s) => ({ key: s.command, name: s.name, setup: s })),
+  ]
+  const choices = options.filter(
+    (row, index, all) =>
+      row.definition == null ||
+      all.findIndex((other) => other.definition != null && commandOf(other) === commandOf(row)) ===
+        index,
+  )
+  const picked = choices.find((row) => row.key === choice)
+  const uniqueName = (base: string) => {
+    const taken = new Set(definitions.map((d) => d.name))
+    let candidate = base
+    for (let n = 2; taken.has(candidate); n++) candidate = `${base} ${n}`
+    return candidate
+  }
   return (
     <>
       <DropdownMenu
@@ -401,13 +422,14 @@ export function Agents({ model }: { model: ConversationsModel }) {
                       select(row)
                     }}
                   >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <AgentIcon row={row} />
-                      <span className="truncate">{row.name}</span>
-                      {row.participant != null && row.participant.agent == null && (
-                        <span className={hint}> · CLI</span>
-                      )}
-                    </span>
+                    <AgentLabel
+                      row={row}
+                      note={
+                        row.participant != null && row.participant.agent == null
+                          ? '· CLI'
+                          : undefined
+                      }
+                    />
                     <span className={hint}>{status(row)}</span>
                   </DropdownMenuItem>
                   {expanded === row.key && row.participant != null && (
@@ -510,7 +532,7 @@ export function Agents({ model }: { model: ConversationsModel }) {
                 </Fragment>
               ))}
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="gap-2" onSelect={openAdd}>
+              <DropdownMenuItem className="gap-2" onSelect={() => openAdd()}>
                 <IconPlus aria-hidden="true" className="size-4" />
                 Add agent…
               </DropdownMenuItem>
@@ -523,63 +545,6 @@ export function Agents({ model }: { model: ConversationsModel }) {
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      {dialog === 'confirm' && confirming != null && (
-        <Modal title={`Connect ${confirming.name}`} error={error} onClose={() => setDialog(null)}>
-          <div className="flex flex-col gap-3">
-            <p className="m-0 text-sm text-muted-foreground">
-              {confirming.name} runs with your user's permissions. It can read and change anything
-              you can, may act without asking, and may send repository content to its provider. Once
-              connected, it is available in every repository and runs only when a message names it.
-            </p>
-            <p className="m-0 text-sm">
-              Gitna runs <code className="break-all">{confirming.command}</code>
-            </p>
-            <Button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                void connect(confirming.executable, confirming.name, {
-                  name: confirming.name,
-                  command: confirming.command,
-                }).then((ok) => ok && setDialog(null))
-              }
-            >
-              <Loading pending={busy} settled={error != null} fallback="Connect">
-                Connecting…
-              </Loading>
-            </Button>
-          </div>
-        </Modal>
-      )}
-      {dialog === 'download' && downloadFor?.download != null && (
-        <Modal title={`Connect ${downloadFor.name}`} error={error} onClose={() => setDialog(null)}>
-          <div className="flex flex-col gap-3">
-            <p className="m-0 text-sm text-muted-foreground">
-              {downloadFor.name} runs with your user's permissions. It can read and change anything
-              you can, may act without asking, and may send repository content to its provider. Once
-              connected, it is available in every repository and runs only when a message names it.
-            </p>
-            <p className="m-0 text-sm">Gitna first downloads its ACP adapter once:</p>
-            <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-              <dt className="text-muted-foreground">Source</dt>
-              <dd className="m-0 break-all">{downloadFor.download.source}</dd>
-              <dt className="text-muted-foreground">Version</dt>
-              <dd className="m-0">{downloadFor.download.version}</dd>
-              <dt className="text-muted-foreground">Size</dt>
-              <dd className="m-0">
-                {downloadFor.download.source.startsWith('npm ')
-                  ? `About ${megabytes(downloadFor.download.size)} installed`
-                  : `${megabytes(downloadFor.download.size)} download`}
-              </dd>
-              <dt className="text-muted-foreground">Folder</dt>
-              <dd className="m-0 break-all">{downloadFor.download.folder}</dd>
-            </dl>
-            <Button type="button" disabled={busy} onClick={() => void install(downloadFor)}>
-              {status({ key: downloadFor.command, name: downloadFor.name }, 'Download and connect')}
-            </Button>
-          </div>
-        </Modal>
-      )}
       {dialog === 'remove' && removing != null && (
         <Modal
           title={`Remove ${removing.row.name} adapter`}
@@ -717,117 +682,211 @@ export function Agents({ model }: { model: ConversationsModel }) {
       )}
       {dialog === 'add' && (
         <Modal title="Add agent" error={error} onClose={() => setDialog(null)}>
-          <div className="flex flex-col gap-4">
-            {setup.length > 0 && (
-              <>
-                <p className={`m-0 ${hint}`}>
-                  Install an agent, then check again. Gitna looks for these programs on your PATH.
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault()
+              const agentName =
+                name.trim() === '' ? uniqueName(picked?.name ?? (suggestion || 'Agent')) : name
+              void (
+                picked?.setup != null
+                  ? install(picked.setup, agentName)
+                  : connect(choice || 'custom', agentName, {
+                      name: agentName,
+                      command: picked == null ? command : commandOf(picked),
+                    })
+              ).then((added) => added != null && chooseModel(added))
+            }}
+          >
+            <p className="m-0 text-sm text-muted-foreground">
+              An agent runs with your user's permissions. It can read and change anything you can,
+              may act without asking, and may send repository content to its provider. Once
+              connected, it is available in every repository and runs only when a message names it.
+            </p>
+            <div className="flex flex-col gap-1">
+              <span id={`${id}-agent`}>Agent</span>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-labelledby={`${id}-agent ${id}-agent-value`}
+                    className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-2 text-left text-sm outline-none focus-visible:border-[var(--ring)]"
+                  >
+                    {picked == null ? (
+                      <IconTerminal aria-hidden="true" className="size-4 shrink-0" />
+                    ) : (
+                      <AgentIcon row={picked} />
+                    )}
+                    <span id={`${id}-agent-value`} className="flex-1 truncate">
+                      {picked?.name ?? 'Custom'}
+                    </span>
+                    {picked != null && <span className={hint}>{status(picked)}</span>}
+                    <IconChevronSm aria-hidden className="text-muted-foreground" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="start"
+                  className="w-[var(--radix-dropdown-menu-trigger-width)]"
+                >
+                  {choices.map((row) => (
+                    <DropdownMenuCheckboxItem
+                      key={row.key}
+                      checked={row.key === choice}
+                      indicatorSide="right"
+                      onSelect={() => {
+                        setChoice(row.key)
+                        setChecked(false)
+                        setName('')
+                      }}
+                    >
+                      <AgentLabel row={row} />
+                      <span className={`flex-1 pr-2 pl-4 text-right ${hint}`}>{status(row)}</span>
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                  {choices.length > 0 && <DropdownMenuSeparator />}
+                  <DropdownMenuCheckboxItem
+                    checked={picked == null}
+                    indicatorSide="right"
+                    className="gap-2"
+                    onSelect={() => {
+                      setChoice('')
+                      setName('')
+                    }}
+                  >
+                    <IconTerminal aria-hidden="true" className="size-4" />
+                    Custom
+                  </DropdownMenuCheckboxItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+            {picked == null ? (
+              <div className="flex flex-col gap-1">
+                <label htmlFor={`${id}-command`}>Command</label>
+                <Input
+                  id={`${id}-command`}
+                  name="command"
+                  required
+                  value={command}
+                  placeholder="my-agent --acp"
+                  aria-describedby={`${id}-command-hint`}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  onChange={(event) => setCommand(event.target.value)}
+                />
+                <p id={`${id}-command-hint`} className={`m-0 ${hint}`}>
+                  The program and the option that starts it in ACP mode. Quote arguments that
+                  contain spaces.
                 </p>
-                {[
-                  ...setup.filter((s) => s.adapterMissing),
-                  ...setup.filter((s) => !s.adapterMissing),
-                ].map((s) => (
-                  <section key={s.command} aria-label={s.name} className="flex flex-col gap-1">
-                    <h3 className="m-0 text-sm font-semibold">{s.name}</h3>
-                    {s.adapterMissing && (
-                      <p className="m-0 text-sm">
-                        Its CLI is installed, but the ACP adapter is missing.
-                      </p>
-                    )}
-                    {s.install !== '' && (
-                      <code className="break-all rounded bg-muted px-2 py-1 text-xs">
-                        {s.install}
-                      </code>
-                    )}
-                    <p className={`m-0 ${hint}`}>
-                      Gitna starts <code>{s.command}</code>.{' '}
-                      <a
-                        href={s.website}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="underline underline-offset-4"
-                      >
-                        Installation guide
-                      </a>
-                    </p>
-                  </section>
-                ))}
-                {available.length > 0 && (
+              </div>
+            ) : picked.setup?.download != null && downloads(picked.setup) ? (
+              <>
+                <p className="m-0 text-sm">Gitna first downloads its ACP adapter once:</p>
+                <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                  <dt className="text-muted-foreground">Source</dt>
+                  <dd className="m-0 break-all">{picked.setup.download.source}</dd>
+                  <dt className="text-muted-foreground">Version</dt>
+                  <dd className="m-0">{picked.setup.download.version}</dd>
+                  <dt className="text-muted-foreground">Size</dt>
+                  <dd className="m-0">
+                    {picked.setup.download.source.startsWith('npm ')
+                      ? `About ${megabytes(picked.setup.download.size)} installed`
+                      : `${megabytes(picked.setup.download.size)} download`}
+                  </dd>
+                  <dt className="text-muted-foreground">Folder</dt>
+                  <dd className="m-0 break-all">{picked.setup.download.folder}</dd>
+                </dl>
+              </>
+            ) : picked.setup != null ? (
+              <div className="flex flex-col gap-2">
+                {requiresNode(picked.setup) ? (
+                  <p className="m-0 text-sm">
+                    {picked.name} installs with npm, which needs Node.js. Install{' '}
+                    <a
+                      href="https://nodejs.org"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline underline-offset-4"
+                    >
+                      Node.js
+                    </a>
+                    , then install {picked.name}.
+                  </p>
+                ) : picked.setup.install !== '' ? (
+                  <>
+                    <p className="m-0 text-sm">Install it first by running:</p>
+                    <code className="break-all rounded bg-muted px-2 py-1 text-xs">
+                      {picked.setup.install}
+                    </code>
+                  </>
+                ) : (
+                  <p className="m-0 text-sm">Install {picked.name} from its website first.</p>
+                )}
+                <p className={`m-0 ${hint}`}>
+                  <a
+                    href={picked.setup.website}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline underline-offset-4"
+                  >
+                    Installation guide
+                  </a>
+                </p>
+                {checked && (
                   <p role="status" className="m-0 text-sm">
-                    Found {available.map((f) => f.name).join(', ')}. Connect from Agents.
+                    {picked.name} isn't on your PATH yet. If you just installed it, restart Gitna.
                   </p>
                 )}
-                <Button type="button" disabled={busy} onClick={() => void attempt(refresh)}>
-                  Check again
-                </Button>
-              </>
+              </div>
+            ) : (
+              <p className={`m-0 ${hint}`}>
+                Gitna runs <code className="break-all">{commandOf(picked)}</code>
+              </p>
             )}
-            <section aria-label="Custom agent" className="flex flex-col gap-3">
-              <h3 className="m-0 text-sm font-semibold">Custom agent</h3>
-              {added == null ? (
-                <form
-                  className="flex flex-col gap-4"
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    const agentName = name.trim() === '' ? suggestion : name
-                    void connect('custom', agentName, { name: agentName, command })
-                  }}
-                >
-                  <p className="m-0 text-sm text-muted-foreground">
-                    An agent runs with your user's permissions. It can read and change anything you
-                    can, may act without asking, and may send repository content to its provider.
-                  </p>
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor={`${id}-command`}>Command</label>
-                    <Input
-                      id={`${id}-command`}
-                      name="command"
-                      required
-                      data-autofocus={setup.length === 0 || undefined}
-                      value={command}
-                      placeholder="my-agent --acp"
-                      aria-describedby={`${id}-command-hint`}
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      onChange={(event) => setCommand(event.target.value)}
-                    />
-                    <p id={`${id}-command-hint`} className={`m-0 ${hint}`}>
-                      The program and the option that starts it in ACP mode. Quote arguments that
-                      contain spaces.
-                    </p>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor={`${id}-name`}>Name</label>
-                    <Input
-                      id={`${id}-name`}
-                      name="name"
-                      required={suggestion === ''}
-                      maxLength={128}
-                      value={name}
-                      placeholder={suggestion}
-                      onChange={(event) => setName(event.target.value)}
-                    />
-                  </div>
-                  <Button type="submit" disabled={busy}>
-                    <Loading pending={busy} settled={error != null} fallback="Add agent">
-                      Checking agent…
-                    </Loading>
-                  </Button>
-                </form>
-              ) : (
-                <div className="flex flex-col gap-3">
-                  <p role="status">Added {added.name}</p>
-                  <code className="whitespace-pre-wrap break-all">
-                    {JSON.stringify([added.executable, ...added.args])}
-                  </code>
-                  <Button type="button" onClick={() => setDialog(null)}>
-                    Done
-                  </Button>
-                </div>
-              )}
-            </section>
-          </div>
+            {(picked?.setup == null || downloads(picked.setup)) && (
+              <div className="flex flex-col gap-1">
+                <label htmlFor={`${id}-name`}>Name</label>
+                <Input
+                  id={`${id}-name`}
+                  name="name"
+                  required={picked == null && suggestion === ''}
+                  maxLength={128}
+                  value={name}
+                  placeholder={uniqueName(picked?.name ?? suggestion)}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </div>
+            )}
+            {picked?.setup != null && !downloads(picked.setup) ? (
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void attempt(async () => {
+                    const settings = await model.api.settings()
+                    await refresh()
+                    const found = settings.available.find((f) => f.name === picked.name)
+                    if (found != null) setChoice(found.executable)
+                    else setChecked(true)
+                  })
+                }
+              >
+                <Loading pending={busy} settled={error != null} fallback="I've installed it">
+                  Looking for {picked.name}…
+                </Loading>
+              </Button>
+            ) : picked?.setup != null ? (
+              <Button type="submit" disabled={busy}>
+                {status(picked, 'Download and add')}
+              </Button>
+            ) : (
+              <Button type="submit" disabled={busy}>
+                <Loading pending={busy} settled={error != null} fallback="Add agent">
+                  Checking agent…
+                </Loading>
+              </Button>
+            )}
+          </form>
         </Modal>
       )}
     </>

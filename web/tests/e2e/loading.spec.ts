@@ -460,6 +460,8 @@ for (const slow of [false, true]) {
     await page.getByRole('button', { name: 'Agents', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Add agent…' }).click()
     const dialog = page.getByRole('dialog', { name: 'Add agent' })
+    await dialog.getByRole('button', { name: /^Agent / }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Custom', exact: true }).click()
     await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Example agent')
     await dialog.getByRole('textbox', { name: 'Command', exact: true }).fill('example-agent')
     const button = dialog.getByRole('button', { name: 'Add agent', exact: true })

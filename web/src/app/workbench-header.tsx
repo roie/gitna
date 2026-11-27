@@ -32,7 +32,6 @@ import {
   type Ref,
   type SetStateAction,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -41,9 +40,9 @@ import {
 import { GitnaLogo } from '../components/gitna-logo'
 import { CHROME_ICON_BUTTON_CLASS } from '../components/ui/button-styles'
 import { Button } from '../components/ui/button'
+import { Choices } from '../components/ui/choices'
 import {
   DropdownMenu,
-  DropdownMenuBackItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
@@ -893,10 +892,6 @@ interface ThemeListProps {
   onPickDark: (theme: DarkThemeName) => void
 }
 
-// Inline list of theme names shown after the user enters the light or dark
-// "view" from the main panel. The list is keyboard-friendly (each row is a
-// DropdownMenuItem) and scrolls in place so it fits inside the same
-// dropdown content even on narrow viewports.
 function ThemeList({
   view,
   currentLight,
@@ -905,68 +900,31 @@ function ThemeList({
   onPickLight,
   onPickDark,
 }: ThemeListProps) {
-  const isLight = view === 'light'
-  const themes = themeCatalog.getThemeNames({
-    colorScheme: isLight ? 'light' : 'dark',
-  })
-  const current = isLight ? currentLight : currentDark
-  const HeaderIcon = isLight ? IconColorLight : IconColorDark
-  // Auto-scroll so the currently-selected row sits at the second visible
-  // position when the list opens. The current theme lands right under the
-  // user's cursor (Radix opens the menu under the trigger) and the row
-  // above it makes the previous theme easy to reach with one tap of the
-  // up arrow — sequential browsing through themes feels natural without
-  // the user having to hunt for the active row first.
-  const scrollContainerRef = useRef<HTMLDivElement>(null)
-  const selectedItemRef = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const container = scrollContainerRef.current
-    const selected = selectedItemRef.current
-    if (container == null || selected == null) return
-    // `offsetTop` measures from the nearest positioned ancestor, which the
-    // scroll container is not — use bounding rects so the math works
-    // regardless of where ancestors set `position`. Subtract one row
-    // height so the selected row appears as the second-from-top visible
-    // row instead of flush with the top.
-    const containerTop = container.getBoundingClientRect().top
-    const selectedTop = selected.getBoundingClientRect().top
-    const offsetWithinScroll = selectedTop - containerTop + container.scrollTop
-    const rowHeight = selected.offsetHeight
-    container.scrollTop = Math.max(0, offsetWithinScroll - rowHeight)
-  }, [view])
-  return (
+  const header = (Icon: typeof IconColorLight, label: string) => (
     <>
-      <DropdownMenuBackItem onBack={onBack}>
-        <HeaderIcon />
-        <span className="flex-1 truncate">{isLight ? 'Light theme' : 'Dark theme'}</span>
-      </DropdownMenuBackItem>
-      <div
-        ref={scrollContainerRef}
-        className="list-scrollbar mt-1 max-h-[320px] overflow-y-auto overscroll-contain"
-      >
-        {themes.map((theme) => (
-          <DropdownMenuItem
-            key={theme}
-            ref={current === theme ? selectedItemRef : undefined}
-            onSelect={(event) => {
-              event.preventDefault()
-              if (isLight) {
-                onPickLight(theme)
-              } else {
-                onPickDark(theme)
-              }
-            }}
-            selected={current === theme}
-          >
-            <span className="flex-1 truncate">{theme}</span>
-            {current === theme ? (
-              <IconCheck className="ml-auto" />
-            ) : (
-              <div className="ml-2 h-4 w-4" />
-            )}
-          </DropdownMenuItem>
-        ))}
-      </div>
+      <Icon />
+      <span className="flex-1 truncate">{label}</span>
     </>
+  )
+  return view === 'light' ? (
+    <Choices
+      header={header(IconColorLight, 'Light theme')}
+      choices={themeCatalog
+        .getThemeNames({ colorScheme: 'light' })
+        .map((theme) => ({ id: theme, name: theme }))}
+      current={currentLight}
+      onBack={onBack}
+      onPick={onPickLight}
+    />
+  ) : (
+    <Choices
+      header={header(IconColorDark, 'Dark theme')}
+      choices={themeCatalog
+        .getThemeNames({ colorScheme: 'dark' })
+        .map((theme) => ({ id: theme, name: theme }))}
+      current={currentDark}
+      onBack={onBack}
+      onPick={onPickDark}
+    />
   )
 }

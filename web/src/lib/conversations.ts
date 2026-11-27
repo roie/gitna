@@ -23,6 +23,7 @@ export interface AgentSetup {
   website: string
   adapterMissing: boolean
   program: string
+  requiresNode: boolean
   download?: AdapterDownload
 }
 

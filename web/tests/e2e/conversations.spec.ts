@@ -1045,6 +1045,8 @@ async function addNative(page: Page, name: string, mode: string) {
   await (await agentsButton(page)).click()
   await page.getByRole('menuitem', { name: 'Add agent…' }).click()
   const dialog = page.getByRole('dialog', { name: 'Add agent' })
+  await dialog.getByRole('button', { name: /^Agent / }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Custom', exact: true }).click()
   await expect(dialog.getByText(/can read and change anything you can/)).toBeVisible()
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(name)
   const script = fileURLToPath(new URL('./fake-acp-agent.mjs', import.meta.url))
@@ -1052,11 +1054,75 @@ async function addNative(page: Page, name: string, mode: string) {
     .getByRole('textbox', { name: 'Command', exact: true })
     .fill(`"${process.execPath}" "${script}" ${mode}`)
   await dialog.getByRole('button', { name: 'Add agent', exact: true }).click()
-  await expect(
-    dialog.getByRole('region', { name: 'Custom agent' }).getByRole('status'),
-  ).toContainText(`Added ${name}`)
-  await dialog.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('menuitem', { name: `Model for ${name}` })).toBeVisible()
+  await page.keyboard.press('Escape')
 }
+
+test('Add agent picks an agent, waits for its install, and adds a second one under its own name', async ({
+  page,
+  app,
+}) => {
+  const bin = join(dirname(app.repo), 'bin')
+  const script = fileURLToPath(new URL('./fake-acp-agent.mjs', import.meta.url))
+  mkdirSync(bin)
+  const gitPath = execFileSync(process.platform === 'win32' ? 'where' : 'which', ['git'], {
+    encoding: 'utf8',
+  })
+    .split(/\r?\n/)[0]!
+    .trim()
+  const pathKey = Object.keys(process.env).find((key) => key.toUpperCase() === 'PATH') ?? 'PATH'
+  const second = await startGitna(process.env.GITNA_E2E_BINARY!, app.repo, {
+    ...process.env,
+    [pathKey]: `${bin}${delimiter}${dirname(gitPath)}`,
+  })
+  try {
+    await page.goto(second.url)
+    await (await agentsButton(page)).click()
+    await page.getByRole('menuitem', { name: 'Add agent…' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Add agent' })
+    const pick = async (agent: RegExp) => {
+      await dialog.getByRole('button', { name: /^Agent / }).click()
+      await page.getByRole('menuitemcheckbox', { name: agent }).click()
+    }
+    await pick(/^goose Not installed/)
+    await expect(dialog.getByRole('button', { name: 'Add agent', exact: true })).toHaveCount(0)
+    await dialog.getByRole('button', { name: "I've installed it", exact: true }).click()
+    await expect(dialog.getByRole('status')).toContainText("goose isn't on your PATH yet")
+    if (process.platform === 'win32') {
+      writeFileSync(join(bin, 'goose.cmd'), `@"${process.execPath}" "${script}" reply %*\r\n`)
+    } else {
+      writeFileSync(
+        join(bin, 'goose'),
+        `#!/bin/sh\nexec '${process.execPath}' '${script}' reply "$@"\n`,
+        {
+          mode: 0o700,
+        },
+      )
+    }
+    await dialog.getByRole('button', { name: "I've installed it", exact: true }).click()
+    await expect(dialog).toContainText('Gitna runs goose acp')
+    await dialog.getByRole('button', { name: 'Add agent', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByRole('menuitem', { name: 'Model for goose' })).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    await (await agentsButton(page)).click()
+    await page.getByRole('menuitem', { name: 'Add agent…' }).click()
+    await pick(/^goose$/)
+    await expect(dialog.getByRole('textbox', { name: 'Name', exact: true })).toHaveAttribute(
+      'placeholder',
+      'goose 2',
+    )
+    await dialog.getByRole('button', { name: 'Add agent', exact: true }).click()
+    await expect(page.getByRole('menuitem', { name: 'Model for goose 2' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await (await agentsButton(page)).click()
+    await expect(page.getByRole('menuitem', { name: /^goose 2/ })).toContainText('Connected')
+  } finally {
+    await stopGitna(second.child)
+  }
+})
 
 test('agents connect after one confirmation, stay remembered in other repositories, and run only when named', async ({
   page,
@@ -1097,13 +1163,15 @@ test('agents connect after one confirmation, stay remembered in other repositori
     expect(runs()).toEqual([])
 
     await row('OpenCode').click()
-    const confirm = page.getByRole('dialog', { name: 'Connect OpenCode' })
-    await expect(confirm).toContainText('opencode acp')
-    await expect(confirm).toContainText('can read and change anything you can')
+    const add = page.getByRole('dialog', { name: 'Add agent' })
+    await expect(add).toContainText('opencode acp')
+    await expect(add).toContainText('can read and change anything you can')
     expect(runs()).toEqual([])
-    await confirm.getByRole('button', { name: 'Connect', exact: true }).click()
-    await expect(confirm).toHaveCount(0)
-    expect(runs()).toEqual(['opencode'])
+    await add.getByRole('button', { name: 'Add agent', exact: true }).click()
+    await expect(add).toHaveCount(0)
+    await expect(page.getByRole('menuitem', { name: 'Model for OpenCode' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    expect(runs()).toEqual(['opencode', 'opencode'])
 
     await agents.click()
     await expect(row('OpenCode')).toContainText('Connected')
@@ -1113,13 +1181,10 @@ test('agents connect after one confirmation, stay remembered in other repositori
     await row('OpenCode').click()
     await expect(row('OpenCode')).toContainText('Connected')
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    expect(runs()).toEqual(['opencode'])
+    expect(runs()).toEqual(['opencode', 'opencode'])
 
     await row('goose').click()
-    await page
-      .getByRole('dialog', { name: 'Connect goose' })
-      .getByRole('button', { name: 'Connect', exact: true })
-      .click()
+    await add.getByRole('button', { name: 'Add agent', exact: true }).click()
     const signIn = page.getByRole('dialog', { name: 'Sign in to goose' })
     await signIn.getByRole('button', { name: 'Sign in', exact: true }).click()
     await expect(signIn).toHaveCount(0)
@@ -1127,12 +1192,12 @@ test('agents connect after one confirmation, stay remembered in other repositori
     await expect(row('goose')).toContainText('Connected')
 
     await row('Claude').click()
-    const download = page.getByRole('dialog', { name: 'Connect Claude' })
+    const download = page.getByRole('dialog', { name: 'Add agent' })
     await expect(download).toContainText('/claude-agent-acp/releases/download/v0.108.0/')
     await expect(download).toContainText('0.108.0')
     await expect(download).toContainText(/\d+ MB/)
     await expect(download).toContainText(join('config', 'adapters', 'claude-agent-acp', '0.108.0'))
-    await expect(download.getByRole('button', { name: 'Download and connect' })).toBeVisible()
+    await expect(download.getByRole('button', { name: 'Download and add' })).toBeVisible()
     expect(runs()).not.toContain('claude')
     await page.keyboard.press('Escape')
   } finally {
@@ -1155,10 +1220,10 @@ test('agents connect after one confirmation, stay remembered in other repositori
     await expect(page.getByRole('menuitem', { name: /^OpenCode/ })).toContainText('Connected')
     await page.keyboard.press('Escape')
     expect(readdirSync(stores)).toHaveLength(before)
-    expect(runs()).toEqual(['opencode', 'goose', 'goose'])
+    expect(runs()).toEqual(['opencode', 'opencode', 'goose', 'goose'])
     const thread = await nativeThread(page, '@OpenCode Explain this')
     await expect(thread.getByText('Reply from reply', { exact: true })).toBeVisible()
-    expect(runs().filter((r) => r === 'opencode')).toHaveLength(2)
+    expect(runs().filter((r) => r === 'opencode')).toHaveLength(3)
 
     await (await agentsButton(page)).click()
     await page.getByRole('menuitem', { name: /^goose/ }).click()
@@ -1215,17 +1280,22 @@ test('a downloaded adapter connects like any agent and Remove adapter deletes it
     const claude = page.getByRole('menuitem', { name: /^Claude/ })
     await agents.click()
     await claude.click()
-    const confirm = page.getByRole('dialog', { name: 'Connect Claude' })
-    await expect(confirm).toContainText(adapter)
-    await confirm.getByRole('button', { name: 'Connect', exact: true }).click()
-    await expect(confirm).toHaveCount(0)
+    const add = page.getByRole('dialog', { name: 'Add agent' })
+    await expect(add).toContainText(adapter)
+    await add.getByRole('button', { name: 'Add agent', exact: true }).click()
+    await expect(add).toHaveCount(0)
+    await expect(page.getByRole('menuitem', { name: 'Model for Claude' })).toBeVisible()
+    await page.keyboard.press('Escape')
     await agents.click()
     await page.getByRole('menuitem', { name: 'Add agent…' }).click()
     const custom = page.getByRole('dialog', { name: 'Add agent' })
+    await custom.getByRole('button', { name: /^Agent / }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Custom', exact: true }).click()
     await custom.getByRole('textbox', { name: 'Name', exact: true }).fill('Second Claude')
     await custom.getByRole('textbox', { name: 'Command', exact: true }).fill(`"${adapter}"`)
     await custom.getByRole('button', { name: 'Add agent', exact: true }).click()
-    await custom.getByRole('button', { name: 'Done', exact: true }).click()
+    await expect(page.getByRole('menuitem', { name: 'Model for Second Claude' })).toBeVisible()
+    await page.keyboard.press('Escape')
 
     await agents.click()
     await expect(claude).toContainText('Connected')
@@ -1390,7 +1460,7 @@ test('a connected agent runs with the model chosen for it', async ({ page, app }
   await (await agentsButton(page)).click()
   await page.getByRole('menuitem', { name: /^Modeler/ }).click()
   const trigger = page.getByRole('menuitem', { name: 'Model for Modeler' })
-  await expect(trigger).toContainText('Default')
+  await expect(trigger).toContainText('Small')
   await trigger.click()
   await expect(page.getByRole('menuitemradio', { checked: true })).toHaveText(
     'Agent default (Small)',

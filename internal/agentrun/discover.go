@@ -59,6 +59,7 @@ func DefaultName(executable string) string {
 
 // Setup tells the user how to install a known agent that is not on PATH.
 // AdapterMissing means the vendor CLI is installed but its ACP adapter is not.
+// RequiresNode means Install uses npm and npm is not on PATH.
 type Setup struct {
 	Name           string    `json:"name"`
 	Command        string    `json:"command"`
@@ -66,6 +67,7 @@ type Setup struct {
 	Website        string    `json:"website"`
 	AdapterMissing bool      `json:"adapterMissing"`
 	Program        string    `json:"program"`
+	RequiresNode   bool      `json:"requiresNode"`
 	Download       *Download `json:"download,omitempty"`
 }
 
@@ -96,7 +98,7 @@ func Discover(saved []Definition, adapterDir string) ([]Found, []Setup) {
 		}
 		if err != nil {
 			adapterMissing := k.adapts != "" && names[k.adapts]
-			s := Setup{Name: k.name, Command: command, Install: k.install, Website: k.website, AdapterMissing: adapterMissing, Program: k.program}
+			s := Setup{Name: k.name, Command: command, Install: k.install, Website: k.website, AdapterMissing: adapterMissing, Program: k.program, RequiresNode: strings.HasPrefix(k.install, "npm ") && !names["npm"]}
 			if adapterMissing {
 				s.Download = download(adapterDir, k.program)
 			}
