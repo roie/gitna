@@ -22,11 +22,6 @@ export const CODE_VIEW_CUSTOM_CSS = `
   text-decoration: underline;
 }
 
-[data-diffs-header] {
-  container-type: scroll-state;
-  container-name: sticky-header;
-}
-
 /* Non-text bodies have unknown line counts, not zero changed lines. */
 [data-diffs-header]:has(~ [data-custom-body]:not([hidden])) [data-additions-count],
 [data-diffs-header]:has(~ [data-custom-body]:not([hidden])) [data-deletions-count] {
@@ -62,18 +57,6 @@ export const CODE_VIEW_CUSTOM_CSS = `
 [data-file] [data-gitna-deletion='before']::after {
   inset-block-start: 0;
   inset-block-end: auto;
-}
-
-@container sticky-header scroll-state(stuck: top) {
-  [data-diffs-header]::after {
-    position: absolute;
-    bottom: -1px;
-    left: 0;
-    width: 100%;
-    height: 1px;
-    content: '';
-    background-color: var(--gitna-annotation-border);
-  }
 }
 `;
 
