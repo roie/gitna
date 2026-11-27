@@ -725,7 +725,7 @@ const CommitRow = memo(function CommitRow({
               </>
             }
             actions={
-              <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center rounded-e-md bg-linear-to-l from-accent from-60% to-transparent ps-4 pe-1 opacity-0 group-hover/row:opacity-100 has-focus-visible:opacity-100 has-data-[state=open]:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:bg-none [@media(hover:none)]:p-0 [@media(hover:none)]:opacity-100">
+              <span className="pointer-events-none absolute inset-y-0 right-1 flex items-center opacity-0 group-hover/row:opacity-100 has-focus-visible:opacity-100 has-data-[state=open]:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:opacity-100">
                 <DropdownMenu
                   onOpenChange={(menuOpen) => {
                     if (menuOpen) onDisclosureFocus(index)
@@ -736,7 +736,7 @@ const CommitRow = memo(function CommitRow({
                     <Button
                       variant="ghost"
                       size="icon-only"
-                      className="pointer-events-auto"
+                      className="pointer-events-auto rounded bg-secondary text-foreground hover:bg-background"
                       aria-label={`Actions for ${row.commit.subject.trim() || row.commit.oid.slice(0, 7)}`}
                       title={`Actions for ${row.commit.subject.trim() || row.commit.oid.slice(0, 7)}`}
                     >

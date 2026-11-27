@@ -21,6 +21,41 @@ function backgroundPixel(locator: Locator) {
   })
 }
 
+test('tab and graph actions reveal a filled overlay on hover in light mode', async ({
+  page,
+  app,
+}) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto(app.url)
+  await page.locator('[data-section="repository"]').click()
+  await page
+    .locator('#gitna-repository-tree__tree')
+    .getByRole('treeitem', { name: 'main.txt', exact: true })
+    .click()
+  await page.locator('[data-section="graph"]').click()
+
+  const tab = page.getByRole('tab', { name: 'main.txt', exact: true })
+  const close = page.getByRole('button', { name: 'Close main.txt', exact: true })
+  const commit = page.locator('[data-graph-disclosure]').filter({ hasText: 'merge feature' })
+  const actions = page.getByRole('button', { name: 'Actions for merge feature', exact: true })
+
+  for (const [row, action] of [
+    [tab, close],
+    [commit, actions],
+  ] as const) {
+    await page.getByRole('button', { name: 'Theme settings' }).hover()
+    const overlay = action.locator('..')
+    await expect(overlay).toHaveCSS('opacity', '0')
+    const rowBounds = (await row.boundingBox())!
+    expect((await action.boundingBox())!.x).toBeLessThan(rowBounds.x + rowBounds.width)
+    await row.hover()
+    await expect(overlay).toHaveCSS('opacity', '1')
+    await expect(overlay).toHaveCSS('background-image', 'none')
+    await expect(action).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    expect(await row.boundingBox()).toEqual(rowBounds)
+  }
+})
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`theme picker controls show hover feedback in ${colorScheme} mode`, async ({ page, app }) => {
     await page.emulateMedia({ colorScheme })
