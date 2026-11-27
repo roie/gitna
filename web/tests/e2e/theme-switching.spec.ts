@@ -2,6 +2,19 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from './fixtures.js'
 
+test('the theme settings button has a visible hover background in light mode', async ({
+  page,
+  app,
+}) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto(app.url)
+
+  const trigger = page.getByRole('button', { name: 'Theme settings' })
+  await expect(trigger).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await trigger.hover()
+  await expect(trigger).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+})
+
 test('an open editable file follows a dark to light theme round trip', async ({ page, app }) => {
   writeFileSync(join(app.repo, 'theme.ts'), 'export const answer = 42\n')
   await page.goto(app.url)
