@@ -168,6 +168,7 @@ test('search uses file-type icons and highlights every editor match without chan
   app,
 }) => {
   writeFileSync(join(app.repo, 'matches.ts'), 'export const needle = "needle"\n// needle again\n')
+  await page.emulateMedia({ colorScheme: 'light' })
   await page.goto(app.url)
   await expect(page.getByRole('button', { name: 'Open command palette' })).toBeVisible()
   await page.keyboard.press('Control+Shift+f')
@@ -191,12 +192,28 @@ test('search uses file-type icons and highlights every editor match without chan
   await page.keyboard.press('Control+Shift+f')
   await expect(input).toBeFocused()
   await expect.poll(highlightedText).toEqual(['needle', 'needle', 'needle'])
+  const expectPierreHighlightColors = async () => {
+    const colors = await page.locator('diffs-container [data-line]').first().evaluate((row) =>
+      ['gitna-search', 'gitna-search-active', 'diffs-search-match', 'diffs-search-current'].map(
+        (name) => {
+          const style = getComputedStyle(row, `::highlight(${name})`)
+          return { background: style.backgroundColor, foreground: style.color }
+        },
+      ),
+    )
+    const [match, current, pierreMatch, pierreCurrent] = colors
+    expect(pierreMatch.background).not.toBe(pierreCurrent.background)
+    expect(match).toEqual(pierreMatch)
+    expect(current).toEqual(pierreCurrent)
+  }
+  await expectPierreHighlightColors()
   await page.screenshot({ path: join(tmpdir(), 'gitna-search-highlights-light.png') })
   await page.getByRole('button', { name: 'Theme settings' }).click()
   await page.getByRole('menu').getByRole('button', { name: 'Dark', exact: true }).click()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toHaveCount(0)
   await expect.poll(highlightedText).toEqual(['needle', 'needle', 'needle'])
+  await expectPierreHighlightColors()
   await page.screenshot({ path: join(tmpdir(), 'gitna-search-highlights-dark.png') })
   await input.fill('again')
   await expect(search.getByText('1 result in 1 file', { exact: true })).toBeVisible()

@@ -13,12 +13,12 @@ export const CODE_VIEW_LAYOUT: CodeViewLayout = {
 
 export const CODE_VIEW_CUSTOM_CSS = `
 ::highlight(gitna-search) {
-  background-color: var(--gitna-search-match-bg);
-  color: var(--gitna-search-match-fg);
+  background-color: var(--diffs-search-match-color);
+  color: var(--diffs-search-text-color);
 }
 ::highlight(gitna-search-active) {
-  background-color: var(--gitna-search-active-match-bg);
-  color: var(--gitna-search-match-fg);
+  background-color: var(--diffs-search-current-color);
+  color: var(--diffs-search-current-text-color);
   text-decoration: underline;
 }
 

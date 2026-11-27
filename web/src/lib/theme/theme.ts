@@ -92,8 +92,6 @@ export function tokens(theme: ThemeLike): Record<string, string> {
     '--gitna-search-match-fg': 'light-dark(#1f1f1f, #ffffff)',
     '--gitna-search-match-bg':
       raw['editor.findMatchHighlightBackground'] || 'light-dark(#ffe58a, #705600)',
-    '--gitna-search-active-match-bg':
-      raw['editor.findMatchBackground'] || 'light-dark(#ffc34d, #996c00)',
     'color-scheme': theme.type === 'dark' ? 'dark' : 'light',
   }
 }
