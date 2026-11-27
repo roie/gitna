@@ -70,6 +70,23 @@ describe('root theme tokens', () => {
     expect(result['--gitna-alert-note']).toBe('#4493f8')
   })
 
+  it('uses the theme input colors and skips a transparent focus outline', () => {
+    const result = tokens({
+      bg: '#ffffff',
+      fg: '#101010',
+      type: 'light',
+      colors: {
+        'input.background': '#f5f5f5',
+        'input.border': '#d4d4d4',
+        'list.focusOutline': '#00000000',
+        focusBorder: '#009fff',
+      },
+    })
+    expect(result['--input-background']).toBe('#f5f5f5')
+    expect(result['--input-border']).toBe('#d4d4d4')
+    expect(result['--ring']).toBe('#009fff')
+  })
+
   it('falls back to the neutral palette for a theme without colors', () => {
     expect(tokens({})).toEqual(tokens({ bg: '#ffffff', fg: '#0a0a0a', type: 'light' }))
     expect(tokens({})['--background']).toBe('#ffffff')

@@ -30,7 +30,8 @@
   --color-highlight: var(--gitna-highlight);
   --color-border: var(--border);
   --color-border-opaque: var(--border-opaque);
-  --color-input: var(--input);
+  --color-input-background: var(--input-background);
+  --color-input-border: var(--input-border);
   --color-ring: var(--ring);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -66,7 +67,8 @@
   --destructive: #be123c;
   --border: rgb(0 0 0 / 10%);
   --border-opaque: #e4e4e7;
-  --input: #e4e4e7;
+  --input-background: #ffffff;
+  --input-border: #e4e4e7;
   --ring: #a1a1aa;
   --chart-1: #f59e0b;
   --chart-2: #14b8a6;
@@ -97,8 +99,6 @@
   --cv-gutter-horizontal: 0px;
   --gitna-gutter-vertical: 0px;
   --gitna-gutter-horizontal: 0px;
-  /* Gitna keeps transient editor surfaces flat; Pierre consumes this token. */
-  --gitna-overlay-shadow: none;
   -webkit-font-smoothing: antialiased;
 }
 

@@ -33,10 +33,6 @@ export const CODE_VIEW_CUSTOM_CSS = `
   display: none;
 }
 
-[data-editor-widget] {
-  box-shadow: var(--gitna-overlay-shadow, none) !important;
-}
-
 [data-file][data-disable-line-numbers] [data-gutter] > [data-column-number] {
   min-inline-size: 7px;
 }

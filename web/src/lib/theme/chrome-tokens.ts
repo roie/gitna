@@ -20,7 +20,6 @@ export interface ChromeTokens {
   deletionFg: string;
   fg: string;
   mutedFg: string;
-  ring: string;
   scrollbarThumb?: string;
   scrollbarTrack?: string;
   separator: string;
@@ -120,7 +119,6 @@ export function deriveChromeTokens(theme: ThemeLike): ChromeTokens | undefined {
     deletionFg: surfaceIsDark ? '#fb7185' : '#be123c',
     fg,
     mutedFg: muted,
-    ring: fg,
     scrollbarThumb:
       editorBg == null
         ? undefined

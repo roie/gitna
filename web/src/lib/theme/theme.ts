@@ -19,10 +19,11 @@ export function tokens(theme: ThemeLike): Record<string, string> {
   const normalized = normalizeThemeColors(theme).colors ?? {}
   const raw = theme.colors ?? {}
   const { background, fg } = chrome
+  const ring = normalized['list.focusOutline'] || fg
   const dark = colorUtils.isDarkSurface(background, fg)
   const added = normalized['gitDecoration.addedResourceForeground'] || chrome.additionFg
   const highlight =
-    raw['focusBorder'] || raw['textLink.foreground'] || raw['button.background'] || chrome.ring
+    raw['focusBorder'] || raw['textLink.foreground'] || raw['button.background'] || fg
   const modified =
     normalized['gitDecoration.modifiedResourceForeground'] || (dark ? '#fbbf24' : '#b45309')
 
@@ -42,15 +43,16 @@ export function tokens(theme: ThemeLike): Record<string, string> {
     '--muted': chrome.surfaceHover,
     '--accent': mix(14, fg, 'transparent'),
     '--secondary': chrome.surfaceHover,
-    '--input': chrome.surfaceHover,
+    '--input-background': normalized['input.background'] || background,
+    '--input-border': normalized['input.border'] || chrome.border,
     '--sidebar-accent': chrome.surfaceHover,
     '--gitna-popover-border': chrome.surfaceBorder,
     '--gitna-annotation-border': chrome.surfaceBorder,
     '--border': chrome.border,
     '--border-opaque': chrome.borderOpaque,
     '--sidebar-border': chrome.borderOpaque,
-    '--ring': chrome.ring,
-    '--sidebar-ring': chrome.ring,
+    '--ring': ring,
+    '--sidebar-ring': ring,
     '--primary': fg,
     '--primary-foreground': background,
     '--destructive': raw['errorForeground'] || raw['editorError.foreground'] || chrome.deletionFg,
@@ -92,7 +94,6 @@ export function tokens(theme: ThemeLike): Record<string, string> {
       raw['editor.findMatchHighlightBackground'] || 'light-dark(#ffe58a, #705600)',
     '--gitna-search-active-match-bg':
       raw['editor.findMatchBackground'] || 'light-dark(#ffc34d, #996c00)',
-    '--gitna-overlay-shadow': 'none',
     'color-scheme': theme.type === 'dark' ? 'dark' : 'light',
   }
 }

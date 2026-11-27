@@ -1,5 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import pierreDark from '@pierre/theme/pierre-dark-soft'
+import pierreLight from '@pierre/theme/pierre-light-soft'
 import type { Locator } from '@playwright/test'
 import { expect, test } from './fixtures.js'
 
@@ -47,7 +49,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   })
 }
 
-test('an open editable file follows a dark to light theme round trip', async ({ page, app }) => {
+test('the open editor and repository tree follow a dark to light theme round trip', async ({ page, app }) => {
   writeFileSync(join(app.repo, 'theme.ts'), 'export const answer = 42\n')
   await page.goto(app.url)
 
@@ -67,10 +69,21 @@ test('an open editable file follows a dark to light theme round trip', async ({ 
   await chooseTheme('Light')
 
   await page.locator('[data-section="repository"]').click()
-  await page
-    .locator('#gitna-repository-tree__tree')
-    .getByRole('treeitem', { name: 'theme.ts', exact: true })
-    .click()
+  const tree = page.locator('#gitna-repository-tree__tree')
+  const unchangedFile = tree.getByRole('treeitem', { name: 'feature.txt', exact: true })
+  const expectTreeColor = async (color: string) => {
+    const resolvedColor = await page.evaluate((value) => {
+      const swatch = document.createElement('span')
+      swatch.style.color = value
+      document.body.append(swatch)
+      const computed = getComputedStyle(swatch).color
+      swatch.remove()
+      return computed
+    }, color)
+    await expect(unchangedFile).toHaveCSS('color', resolvedColor)
+  }
+  await expectTreeColor(pierreLight.colors['sideBar.foreground'])
+  await tree.getByRole('treeitem', { name: 'theme.ts', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'theme.ts' })).toBeVisible()
 
   const codeSurface = page.locator('diffs-container').first()
@@ -80,7 +93,9 @@ test('an open editable file follows a dark to light theme round trip', async ({ 
 
   await chooseTheme('Dark')
   await expect.poll(background).not.toBe(lightBackground)
+  await expectTreeColor(pierreDark.colors['sideBar.foreground'])
 
   await chooseTheme('Light')
   await expect.poll(background).toBe(lightBackground)
+  await expectTreeColor(pierreLight.colors['sideBar.foreground'])
 })

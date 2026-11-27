@@ -28,7 +28,6 @@ import {
   useState,
 } from 'react'
 import { themeController } from '../lib/theme/theme-root'
-import { deriveChromeTokens } from '../lib/theme/chrome-tokens'
 import { CODE_VIEW_FILE_TREE_ITEM_HEIGHT, getInitialBatchSize } from '@/lib/code-view'
 import { cn } from '@/lib/cn'
 import type { FileTreeSource } from '@/lib/review-types'
@@ -156,31 +155,6 @@ const HIDDEN_SEARCH_UNSAFE_CSS = `
     padding-inline-start: 1px;
     padding-inline-end: 5px;
   }
-
-  [data-file-tree-sticky-overlay-content] {
-
-    [data-item-section="spacing"] {
-      opacity: 0.5;
-    }
-
-    > [data-file-tree-sticky-path]:last-of-type {
-      border-bottom-left-radius: 0;
-      border-bottom-right-radius: 0;
-
-      [data-item-section="spacing"] {
-        margin-bottom: 4px;
-      }
-    }
-  }
-
-  @media (prefers-color-scheme: dark) {
-    [data-file-tree-sticky-overlay-content] {
-
-      [data-item-section="spacing"] {
-        opacity: 0.6;
-      }
-    }
-  }
 `
 
 const SIDEBAR_VIRTUALIZED_SCROLL_UNSAFE_CSS = `
@@ -225,7 +199,6 @@ export const TREE_CSS = `${HIDDEN_SEARCH_UNSAFE_CSS}\n${SIDEBAR_VIRTUALIZED_SCRO
 
 const DENSITY_OVERRIDE_STYLES = {
   '--trees-padding-inline-override': 8,
-  '--trees-git-renamed-color-override': 'light-dark(#007aff, #007aff)',
 } as CSSProperties
 
 interface TreeProps {
@@ -272,27 +245,10 @@ export const Tree = memo(function Tree({
   source,
 }: TreeProps) {
   const { resolvedTheme } = useThemeController(themeController)
-  const themeStyle = useMemo(() => {
-    if (resolvedTheme == null) return {}
-    const result = themeToTreeStyles(resolvedTheme)
-    const colors = resolvedTheme.colors ?? {}
-    const foreground = deriveChromeTokens(resolvedTheme)?.fg
-    if (foreground != null && foreground !== '' && foreground !== colors['sideBar.foreground']) {
-      result.color = foreground
-      result['--trees-theme-sidebar-fg'] = foreground
-      if (colors['sideBarSectionHeader.foreground'] == null)
-        result['--trees-theme-sidebar-header-fg'] = foreground
-      if (colors['list.activeSelectionForeground'] == null)
-        result['--trees-theme-list-active-selection-fg'] = foreground
-      if (
-        colors['list.focusOutline'] == null &&
-        colors['focusBorder'] == null &&
-        colors['sideBar.foreground'] == null
-      )
-        result['--trees-theme-focus-ring'] = foreground
-    }
-    return result
-  }, [resolvedTheme])
+  const themeStyle = useMemo(
+    () => (resolvedTheme == null ? undefined : themeToTreeStyles(resolvedTheme)),
+    [resolvedTheme],
+  )
   const loadingMoreDirectoriesRef = useRef(new Set<string>())
   const syncingSelectionRef = useRef(false)
   const previousSourceRef = useRef(source)
