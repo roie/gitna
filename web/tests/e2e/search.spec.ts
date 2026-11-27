@@ -118,5 +118,5 @@ test('workspace searches large files and long lines and editor regex errors reco
   await find.fill('[')
   await page.getByRole('button', { name: 'Regexp', exact: true }).click()
   await expect(find).toHaveAttribute('aria-invalid', 'false')
-  await expect(status).toHaveText('No results')
+  await expect(status).toHaveText('0/0')
 })

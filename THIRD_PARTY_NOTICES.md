@@ -69,9 +69,9 @@ distributed unmodified.
 
 | Package | Installed version | Package license evidence | Required distribution material |
 | --- | --- | --- | --- |
-| `@pierre/diffs` | `1.7.0-beta.4` + Gitna patch | `web/node_modules/@pierre/diffs/LICENSE.md`; package metadata declares `apache-2.0` | `LICENSES/Apache-2.0.txt`, `web/patches/@pierre__diffs@1.7.0-beta.4.patch`; the package contains no NOTICE file. |
+| `@pierre/diffs` | `1.7.1` + Gitna patch | `web/node_modules/@pierre/diffs/LICENSE.md`; package metadata declares `apache-2.0` | `LICENSES/Apache-2.0.txt`, `web/patches/@pierre__diffs@1.7.1.patch`; the package contains no NOTICE file. |
 | `@pierre/trees` | `1.0.0` + Gitna patch | `web/node_modules/@pierre/trees/LICENSE.md`; package metadata declares `apache-2.0` | `LICENSES/Apache-2.0.txt`, `web/patches/@pierre__trees@1.0.0.patch`, and the `@pierre/trees` notice below. |
-| `@pierre/highlights` | `0.5.1` | `web/node_modules/@pierre/highlights/LICENSE.md`; package metadata declares `apache-2.0` | `LICENSES/Apache-2.0.txt`; `LICENSES/pierre-highlights-NOTICE.md` preserves its upstream theme notices. |
+| `@pierre/highlights` | `0.5.2` | `web/node_modules/@pierre/highlights/LICENSE.md`; package metadata declares `apache-2.0` | `LICENSES/Apache-2.0.txt`; `LICENSES/pierre-highlights-NOTICE.md` preserves its upstream theme notices. |
 | `@pierre/words` | `0.2.2` | `web/node_modules/@pierre/words/LICENSE.md`; package metadata declares `apache-2.0` | `LICENSES/Apache-2.0.txt`; `LICENSES/pierre-words-NOTICE.md` preserves its data notices. |
 | `@pierre/theming` | `1.0.2` shared by Gitna, Diffs, and Trees | `web/node_modules/@pierre/theming/LICENSE.md`; package metadata declares `apache-2.0` | `LICENSES/Apache-2.0.txt`; the package contains no NOTICE file. |
 | `@pierre/theme` | `2.0.0` | `web/node_modules/@pierre/theme/LICENSE`; package metadata declares `apache-2.0` | `LICENSES/Apache-2.0.txt` and the `@pierre/theme` notice below. |

@@ -219,7 +219,7 @@ for (const wrapped of [false, true]) {
     await page
       .getByRole('textbox', { name: 'Search', exact: true })
       .fill(original.slice(25000, 25030))
-    await expect(page.locator('[data-matches]')).toHaveText('1 of 1')
+    await expect(page.locator('[data-matches]')).toHaveText('1/1')
     await expect
       .poll(() =>
         editor.evaluate((element) => {
@@ -350,7 +350,7 @@ for (const wrapped of [false, true]) {
     await editor.focus()
     await page.keyboard.press('Control+f')
     await page.getByRole('textbox', { name: 'Search', exact: true }).fill('000002500')
-    await expect(page.locator('[data-matches]')).toHaveText('1 of 1')
+    await expect(page.locator('[data-matches]')).toHaveText('1/1')
     const match = editor.locator('[data-long-match="current"]').first()
     await expect(match).toBeVisible()
     const rect = (await match.boundingBox())!

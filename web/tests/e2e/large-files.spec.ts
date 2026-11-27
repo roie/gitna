@@ -374,9 +374,7 @@ for (const chunk of ['alpha beta ', '世界 👩🏽‍💻 שלום العرب�
       if (mode === 'search') {
         await editor.press('Control+f')
         await page.locator('[data-search-panel] input[data-search]').fill(chunk.split(' ')[0]!)
-        await expect(page.locator('[data-search-panel] [data-matches]')).toContainText(
-          /1 of 1,?500/,
-        )
+        await expect(page.locator('[data-search-panel] [data-matches]')).toContainText(/1\/1,?500/)
       }
       const highlightRects = async () => {
         if (mode === 'selection') {

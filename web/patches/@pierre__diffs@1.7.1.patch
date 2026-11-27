@@ -1,8 +1,8 @@
 diff --git a/dist/components/CodeView.d.ts b/dist/components/CodeView.d.ts
-index b10df4452e4b2e3dbbb7e949f59939e66d5326f1..f5a7e47e670e8266488fdef8978d335e46b2975e 100644
+index ef2ef9ae2d522dbc8b88409c3428f12d8ea22388..b01757f108f9cede81857f69134d0b22fde69211 100644
 --- a/dist/components/CodeView.d.ts
 +++ b/dist/components/CodeView.d.ts
-@@ -118,6 +118,7 @@ interface CodeViewLineSelection {
+@@ -135,6 +135,7 @@ interface CodeViewLineSelection {
  interface CodeViewCoordinator<LAnnotation, Caret> {
    hasHeaderRenderers: boolean;
    hasAnnotationRenderer: boolean;
@@ -10,7 +10,7 @@ index b10df4452e4b2e3dbbb7e949f59939e66d5326f1..f5a7e47e670e8266488fdef8978d335e
    hasGutterRenderer: boolean;
    onSnapshotChange(snapshot: CodeViewSlotSnapshot<LAnnotation, Caret> | undefined): void;
  }
-@@ -156,6 +157,8 @@ interface CodeViewOptions<LAnnotation, Caret> extends CodeViewPassThroughOptions
+@@ -179,6 +180,8 @@ interface CodeViewOptions<LAnnotation, Caret> extends CodeViewPassThroughOptions
    pointerEventsOnScroll?: boolean;
    smoothScrollSettings?: SmoothScrollSettings;
    stickyHeaders?: boolean;
@@ -20,10 +20,10 @@ index b10df4452e4b2e3dbbb7e949f59939e66d5326f1..f5a7e47e670e8266488fdef8978d335e
    onSelectedLinesChange?(selection: CodeViewLineSelection | null): void;
    layout?: CodeViewLayout;
 diff --git a/dist/components/CodeView.js b/dist/components/CodeView.js
-index 0b14f541214c7319e259bc88b9747c543f295d5d..4dba1a2f193a3a77d49d96ee05769f72de25d149 100644
+index 3bc347ddb32a2887487e37a4ef15a4faf0f8f60d..8a46773de441b2391d4fcfeff20b24924288abf9 100644
 --- a/dist/components/CodeView.js
 +++ b/dist/components/CodeView.js
-@@ -460,9 +460,6 @@ var CodeView = class CodeView {
+@@ -449,9 +449,6 @@ var CodeView = class CodeView {
  		this.focusedEditor = void 0;
  		this.attachedEditors.clear();
  		this.selectedLines = null;
@@ -33,7 +33,7 @@ index 0b14f541214c7319e259bc88b9747c543f295d5d..4dba1a2f193a3a77d49d96ee05769f72
  		let failed = false;
  		let failure;
  		for (const record of teardownSessions) try {
-@@ -481,6 +478,9 @@ var CodeView = class CodeView {
+@@ -470,6 +467,9 @@ var CodeView = class CodeView {
  				failure = error;
  			}
  		}
@@ -43,19 +43,7 @@ index 0b14f541214c7319e259bc88b9747c543f295d5d..4dba1a2f193a3a77d49d96ee05769f72
  		this.layoutDirtyIndex = void 0;
  		this.pendingLayoutReset = void 0;
  		this.stickyContainer.textContent = "";
-@@ -643,6 +643,11 @@ var CodeView = class CodeView {
- 		this.searchState.current = match;
- 		this.render();
- 		const item = this.idToItem.get(match.itemId);
-+		if (this.itemEditors.get(match.itemId)?.editor.__revealLongLineMatch(match.lineIndex, match.startCharacter, match.endCharacter)) {
-+			this.clearPendingScroll();
-+			this.queueSearchHighlightPaint();
-+			return;
-+		}
- 		if (item != null && this.isSearchMatchHidden(item, match)) this.revealSearchMatch(item, match);
- 		else {
- 			this.paintSearchRanges();
-@@ -1743,6 +1748,7 @@ var CodeView = class CodeView {
+@@ -1313,6 +1313,7 @@ var CodeView = class CodeView {
  			if (state == null) return;
  			return (event) => this.completeFileItemEdit(state, event);
  		});
@@ -63,7 +51,7 @@ index 0b14f541214c7319e259bc88b9747c543f295d5d..4dba1a2f193a3a77d49d96ee05769f72
  		for (const key of CODE_VIEW_SHARED_CALLBACK_KEYS) this.defineItemSharedCallback(prototype, "file", key);
  		for (const key of CODE_VIEW_SELECTION_CALLBACK_KEYS) this.defineItemSelectionCallback(prototype, "file", key);
  		return prototype;
-@@ -1763,6 +1769,7 @@ var CodeView = class CodeView {
+@@ -1333,6 +1334,7 @@ var CodeView = class CodeView {
  			if (state == null) return;
  			return (event) => this.completeDiffItemEdit(state, event);
  		});
@@ -71,7 +59,15 @@ index 0b14f541214c7319e259bc88b9747c543f295d5d..4dba1a2f193a3a77d49d96ee05769f72
  		for (const key of CODE_VIEW_SHARED_CALLBACK_KEYS) this.defineItemSharedCallback(prototype, "diff", key);
  		for (const key of CODE_VIEW_SELECTION_CALLBACK_KEYS) this.defineItemSelectionCallback(prototype, "diff", key);
  		return prototype;
-@@ -2830,9 +2837,9 @@ function syncRenderedItemOrder(container, element, prevElement) {
+@@ -1876,6 +1878,7 @@ var CodeView = class CodeView {
+ 		this.renderState.lastIndex = lastRenderedIndex;
+ 		this.search.flushPendingTheme();
+ 		this.flushSlotCoordinator();
++		for (const item of updatedItems) item.instance.updateCustomBodyVisibility();
+ 		this.flushManagers(updatedItems);
+ 		const { measurementsPending } = this.renderState;
+ 		if (hostsChanged || measurementsPending) this.measureMountedHosts();
+@@ -2409,9 +2412,9 @@ function syncRenderedItemOrder(container, element, prevElement) {
  function hasAnnotations(renderedItem) {
  	return (renderedItem.item.annotations?.length ?? 0) > 0 || getCodeViewItemRenderData(renderedItem).lineAnnotations.length > 0;
  }
@@ -84,10 +80,10 @@ index 0b14f541214c7319e259bc88b9747c543f295d5d..4dba1a2f193a3a77d49d96ee05769f72
  	const slotSnapshot = [];
  	for (const renderedItem of renderedItems) if (hasAnnotations(renderedItem)) slotSnapshot.push(renderedItem);
 diff --git a/dist/components/File.js b/dist/components/File.js
-index 046839c9f260b24fcbe0e69aed9b427cacb0ed43..d96f8c9c97e87b90994a8627ee42db45d2348f08 100644
+index 5a8100fb1cbe60882bb301feb1c748391ec12134..7c821a89b3fa6f9de0a21f79ef6f37a7e0c43b5f 100644
 --- a/dist/components/File.js
 +++ b/dist/components/File.js
-@@ -73,6 +73,8 @@ var File = class {
+@@ -75,6 +75,8 @@ var File = class {
  	headerPrefix;
  	headerFilenameSuffix;
  	headerMetadata;
@@ -96,7 +92,7 @@ index 046839c9f260b24fcbe0e69aed9b427cacb0ed43..d96f8c9c97e87b90994a8627ee42db45
  	fileRenderer;
  	resizeManager;
  	interactionManager;
-@@ -724,6 +726,7 @@ var File = class {
+@@ -745,6 +747,7 @@ var File = class {
  		this.applyCachedThemeState(themeType);
  		if (collapsed) {
  			this.removeRenderedCode();
@@ -104,7 +100,7 @@ index 046839c9f260b24fcbe0e69aed9b427cacb0ed43..d96f8c9c97e87b90994a8627ee42db45
  			this.clearAuxiliaryNodes();
  			try {
  				const collapsedResult = this.fileRenderer.renderCollapsed(workingFile);
-@@ -752,6 +755,7 @@ var File = class {
+@@ -773,6 +776,7 @@ var File = class {
  			this.applyThemeState(fileContainer, fileResult.themeStyles, themeType, fileResult.baseThemeType);
  			if (fileResult.headerAST != null) this.applyHeaderToDOM(fileResult.headerAST, fileContainer, fileResult.file);
  			this.applyRowsToDOM(fileResult, pre);
@@ -112,7 +108,7 @@ index 046839c9f260b24fcbe0e69aed9b427cacb0ed43..d96f8c9c97e87b90994a8627ee42db45
  			this.applyBuffers(pre, nextRenderRange);
  			this.injectUnsafeCSS();
  			this.adoptRenderData(fileResult.file);
-@@ -783,6 +787,44 @@ var File = class {
+@@ -804,6 +808,44 @@ var File = class {
  		this.mounted = true;
  		onPostRender?.(fileContainer, this, phase);
  	}
@@ -157,7 +153,7 @@ index 046839c9f260b24fcbe0e69aed9b427cacb0ed43..d96f8c9c97e87b90994a8627ee42db45
  	removeRenderedCode() {
  		this.resizeManager.cleanUp();
  		this.interactionManager.cleanUp();
-@@ -823,7 +865,7 @@ var File = class {
+@@ -844,7 +886,7 @@ var File = class {
  	}
  	async primeHighlightCache(file = this.getInputFile()) {
  		const { workerManager } = this;
@@ -166,7 +162,7 @@ index 046839c9f260b24fcbe0e69aed9b427cacb0ed43..d96f8c9c97e87b90994a8627ee42db45
  		const tokenizeMaxLength = this.options.tokenizeMaxLength ?? 1e5;
  		if (this.fileRenderer.getLineCount(file) > tokenizeMaxLength) return;
  		await workerManager.primeFileHighlightCache(file).catch((error) => {
-@@ -1010,6 +1052,13 @@ var File = class {
+@@ -1031,6 +1073,13 @@ var File = class {
  			columns.gutter.style.setProperty("grid-row", `span ${rowCount}`);
  			columns.content.style.setProperty("grid-row", `span ${rowCount}`);
  		}
@@ -180,16 +176,16 @@ index 046839c9f260b24fcbe0e69aed9b427cacb0ed43..d96f8c9c97e87b90994a8627ee42db45
  		let reconciler = this.columnReconcilers.get(code);
  		if (reconciler == null) {
  			reconciler = new ColumnReconciler(columns.gutter, columns.content);
-@@ -1022,6 +1071,7 @@ var File = class {
+@@ -1043,6 +1092,7 @@ var File = class {
  			this.interactionManager.setSelectionDirty();
  			this.managersDirty = true;
  		} else this.recordRowsWritten(reconciler.reconcile(specs, patched));
 +		this.editor?.__bindLongLines(columns.content, specs);
  	}
- 	columnsWritten() {
- 		const { code } = this;
+ 	canAdoptEditorRows() {
+ 		const { code, columnReconcilers, fileRenderer } = this;
 diff --git a/dist/components/FileDiff.js b/dist/components/FileDiff.js
-index fd4c349bfe9e308ff1afdb44a9cfc830c43110a6..29a50cb3b82e3e54c5158612a3ff741309cf75be 100644
+index e846b4e077b36a49039bd229a0e96fe07677835f..8b2c9167f052208f3c3cb668f884815fe5072172 100644
 --- a/dist/components/FileDiff.js
 +++ b/dist/components/FileDiff.js
 @@ -89,6 +89,8 @@ var FileDiff = class {
@@ -201,7 +197,7 @@ index fd4c349bfe9e308ff1afdb44a9cfc830c43110a6..29a50cb3b82e3e54c5158612a3ff7413
  	separatorCache = /* @__PURE__ */ new Map();
  	errorWrapper;
  	placeHolder;
-@@ -750,6 +752,7 @@ var FileDiff = class {
+@@ -704,6 +706,7 @@ var FileDiff = class {
  		this.applyCachedThemeState(themeType);
  		if (collapsed) {
  			this.removeRenderedCode();
@@ -209,7 +205,7 @@ index fd4c349bfe9e308ff1afdb44a9cfc830c43110a6..29a50cb3b82e3e54c5158612a3ff7413
  			this.clearAuxiliaryNodes();
  			try {
  				const collapsedResult = this.hunksRenderer.renderCollapsed(workingDiff);
-@@ -787,6 +790,7 @@ var FileDiff = class {
+@@ -741,6 +744,7 @@ var FileDiff = class {
  			}
  			this.renderSeparators(hunksResult.hunkData);
  			this.adoptRenderData(hunksResult.fileDiff);
@@ -217,7 +213,7 @@ index fd4c349bfe9e308ff1afdb44a9cfc830c43110a6..29a50cb3b82e3e54c5158612a3ff7413
  			this.applyBuffers(pre, nextRenderRange);
  			this.injectUnsafeCSS();
  			this.renderAnnotations();
-@@ -1165,6 +1169,44 @@ var FileDiff = class {
+@@ -1120,6 +1124,44 @@ var FileDiff = class {
  	handleEditSessionRender = () => {
  		this.rerender();
  	};
@@ -262,7 +258,7 @@ index fd4c349bfe9e308ff1afdb44a9cfc830c43110a6..29a50cb3b82e3e54c5158612a3ff7413
  	removeRenderedCode() {
  		this.resizeManager.cleanUp();
  		this.scrollSyncManager.cleanUp();
-@@ -1556,6 +1598,13 @@ var FileDiff = class {
+@@ -1511,6 +1553,13 @@ var FileDiff = class {
  			columns.gutter.style.setProperty("grid-row", `span ${rowCount}`);
  			columns.content.style.setProperty("grid-row", `span ${rowCount}`);
  		}
@@ -276,7 +272,7 @@ index fd4c349bfe9e308ff1afdb44a9cfc830c43110a6..29a50cb3b82e3e54c5158612a3ff7413
  		let reconciler = this.columnReconcilers.get(code);
  		if (reconciler == null) {
  			reconciler = new ColumnReconciler(columns.gutter, columns.content);
-@@ -1568,6 +1617,7 @@ var FileDiff = class {
+@@ -1523,6 +1572,7 @@ var FileDiff = class {
  			this.interactionManager.setSelectionDirty();
  			this.managersDirty = true;
  		} else this.recordRowsWritten(reconciler.reconcile(specs, patched));
@@ -285,10 +281,10 @@ index fd4c349bfe9e308ff1afdb44a9cfc830c43110a6..29a50cb3b82e3e54c5158612a3ff7413
  	removeStaleRows(code, specs) {
  		if (code == null || specs == null) return;
 diff --git a/dist/components/VirtualizedFile.js b/dist/components/VirtualizedFile.js
-index 39d2805012f8f3abb5a07f41679551ca7fd5eb95..2ff8bbf7af342b6dfc2d6cffc0830b0ad85afe85 100644
+index f71dda335a17a143dcccdc8a1787570d2de24f96..8949a4213281e75e3b44d513f41cba7561e71d04 100644
 --- a/dist/components/VirtualizedFile.js
 +++ b/dist/components/VirtualizedFile.js
-@@ -118,6 +118,15 @@ var VirtualizedFile = class extends File {
+@@ -125,6 +125,15 @@ var VirtualizedFile = class extends File {
  		}
  		const { overflow = "scroll" } = this.options;
  		this.top = this.getVirtualizedTop();
@@ -304,7 +300,7 @@ index 39d2805012f8f3abb5a07f41679551ca7fd5eb95..2ff8bbf7af342b6dfc2d6cffc0830b0a
  		const ghostTextRows = this.currentGhostTextRows();
  		if (!areGhostTextRowsEqual(ghostTextRows, this.cache.ghostTextRows)) hasHeightChange = true;
  		this.cache.ghostTextRows = ghostTextRows;
-@@ -140,7 +149,7 @@ var VirtualizedFile = class extends File {
+@@ -147,7 +156,7 @@ var VirtualizedFile = class extends File {
  			const lineIndex = Number(lineIndexAttr);
  			const cachedHeight = this.cache.heights.get(lineIndex);
  			if (!measureAllRows && cachedHeight == null) continue;
@@ -314,7 +310,7 @@ index 39d2805012f8f3abb5a07f41679551ca7fd5eb95..2ff8bbf7af342b6dfc2d6cffc0830b0a
  				this.unmeasured = true;
  				break;
 diff --git a/dist/components/VirtualizedFileDiff.js b/dist/components/VirtualizedFileDiff.js
-index 2a22f35cec93a35f71d2187999cc3f18e4502c4e..8fe8aaa2c0216417d4b819850a70f9489e2951ae 100644
+index 39081f24eb32d91e9d975b22264edcc43324da9d..c03fcbcb140251ef1e2d532d431fc122b256b843 100644
 --- a/dist/components/VirtualizedFileDiff.js
 +++ b/dist/components/VirtualizedFileDiff.js
 @@ -188,6 +188,15 @@ var VirtualizedFileDiff = class extends FileDiff {
@@ -343,18 +339,18 @@ index 2a22f35cec93a35f71d2187999cc3f18e4502c4e..8fe8aaa2c0216417d4b819850a70f948
  					this.unmeasured = true;
  					break;
 diff --git a/dist/constants.js b/dist/constants.js
-index 6f863c761ce05864533be67660982900f0e8b13d..4824b511a8b5d3b4cff3ade8e4db90b07c831061 100644
+index 61320a1c9b59e09a57d9cd85fddb33da69c87ce5..0920af682a15bdafcaef60fe353f2e429fd3ae45 100644
 --- a/dist/constants.js
 +++ b/dist/constants.js
-@@ -58,6 +58,8 @@ const DEFAULT_MESSAGES = {
+@@ -59,6 +59,8 @@ const DEFAULT_MESSAGES = {
  	replacePlaceholder: "Replace",
  	/** Search panel status when the query is empty or matches nothing. */
- 	noSearchResults: "No results",
+ 	noSearchResults: "0/0",
 +	/** Search panel status when a regular expression does not compile. */
 +	invalidRegex: "Invalid regex",
+ 	/** Search panel status while scanning without any completed matches yet. */
+ 	searching: "Searching…",
  	/** Search panel status when no match is selected. Receives `count`. */
- 	searchResultCount: "{count, plural, one {# result} other {# results}}",
- 	/**
 diff --git a/dist/dom/ColumnReconciler.js b/dist/dom/ColumnReconciler.js
 index 545a3446a17190214924f5fc445c51bb1a24db52..628995a5ab9e0065076331ff28ed106309d8831a 100644
 --- a/dist/dom/ColumnReconciler.js
@@ -466,7 +462,7 @@ index 545a3446a17190214924f5fc445c51bb1a24db52..628995a5ab9e0065076331ff28ed1063
  		element,
  		reset
 diff --git a/dist/editor/editor.js b/dist/editor/editor.js
-index b4c280390b52434f63fbe7916d81b150d9006fb4..ac39294a04435fafe8813a35dcaec4c82bd60f95 100644
+index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a68eff7107 100644
 --- a/dist/editor/editor.js
 +++ b/dist/editor/editor.js
 @@ -29,6 +29,7 @@ import { findBracketMatchRanges } from "./matchBrackets.js";
@@ -794,7 +790,7 @@ index b4c280390b52434f63fbe7916d81b150d9006fb4..ac39294a04435fafe8813a35dcaec4c8
  	#segmentTextWidth(lineText, segmentStart, character) {
  		if (character <= segmentStart) return 0;
  		const segmentText = lineText.slice(segmentStart, character);
-@@ -3314,7 +3525,7 @@ var Editor = class {
+@@ -3318,7 +3529,7 @@ var Editor = class {
  			this.#revealLineIfCollapsed(position.line);
  			this.#scrollingToLine = void 0;
  			this.#scrollingToLineFixed = false;
@@ -803,7 +799,7 @@ index b4c280390b52434f63fbe7916d81b150d9006fb4..ac39294a04435fafe8813a35dcaec4c8
  				centerSearchNavigation = true;
  				this.#scrollToLine(position.line, position.character, true);
  			}
-@@ -3655,7 +3866,11 @@ var Editor = class {
+@@ -3669,7 +3880,11 @@ var Editor = class {
  		if (cachedY !== void 0) return cachedY;
  		const lineElement = this.#getLineElement(line);
  		if (lineElement === void 0) return -1;
@@ -816,7 +812,7 @@ index b4c280390b52434f63fbe7916d81b150d9006fb4..ac39294a04435fafe8813a35dcaec4c8
  		y += this.#activeContentOffset?.top ?? 0;
  		this.#lineYCache.set(line, y);
  		return y;
-@@ -3665,7 +3880,19 @@ var Editor = class {
+@@ -3679,7 +3894,19 @@ var Editor = class {
  		const lineText = this.#editSession?.document?.getLineText(line);
  		const offsetLeft = this.#getGutterWidth() + this.#metrics.ch;
  		if (lineText === void 0 || lineText.length === 0 || char <= 0) return [offsetLeft + (this.#activeContentOffset?.left ?? 0), 0];
@@ -836,7 +832,7 @@ index b4c280390b52434f63fbe7916d81b150d9006fb4..ac39294a04435fafe8813a35dcaec4c8
  		const textBeforeCharacter = lineText.slice(0, boundedCharacter);
  		const asciiColumns = getExpandedAsciiTextColumns(textBeforeCharacter, this.#metrics.tabSize);
  		let left = 0;
-@@ -3674,7 +3901,7 @@ var Editor = class {
+@@ -3688,7 +3915,7 @@ var Editor = class {
  		else left = offsetLeft + this.#metrics.measureTextWidth(textBeforeCharacter);
  		if (this.#isWrap) {
  			const contentWidth = this.#getContentWidth();
@@ -845,7 +841,7 @@ index b4c280390b52434f63fbe7916d81b150d9006fb4..ac39294a04435fafe8813a35dcaec4c8
  				const wrapOffsets = this.#wrapLineText(line);
  				if (wrapOffsets == null) return [left + (this.#activeContentOffset?.left ?? 0), 0];
  				for (let w = 0; w + 1 < wrapOffsets.length; w++) {
-@@ -3704,7 +3931,114 @@ var Editor = class {
+@@ -3718,7 +3945,114 @@ var Editor = class {
  		];
  		return [left, wrapLine];
  	}
@@ -960,7 +956,7 @@ index b4c280390b52434f63fbe7916d81b150d9006fb4..ac39294a04435fafe8813a35dcaec4c8
  		const cachedOffsets = this.#wrapLineOffsetsCache.get(line);
  		if (cachedOffsets !== void 0) return cachedOffsets;
  		if (this.#wrapLineOffsetsCache.size >= MAX_WRAP_OFFSETS_CACHE_LINES) this.#wrapLineOffsetsCache.clear();
-@@ -3716,6 +4050,16 @@ var Editor = class {
+@@ -3730,6 +4064,16 @@ var Editor = class {
  		}
  		const contentElement = this.#contentElement;
  		if (contentElement == null || !contentElement.isConnected) return;
@@ -977,7 +973,7 @@ index b4c280390b52434f63fbe7916d81b150d9006fb4..ac39294a04435fafe8813a35dcaec4c8
  		const div = h("div", {
  			style: {
  				position: "absolute",
-@@ -3739,6 +4083,13 @@ var Editor = class {
+@@ -3753,6 +4097,13 @@ var Editor = class {
  		try {
  			const divRect = div.getBoundingClientRect();
  			if (divRect.width === 0) return;
@@ -1233,10 +1229,10 @@ index f8a2da8383b9d2d0a1549259febd40a88c489d40..a078ff93e0ffe053d706a44ea992e8b9
  		const document = this.options.textDocument;
  		if (this.#version !== document.version || this.#tokenizer.lineCount !== document.lineCount) {
 diff --git a/dist/layout/FileLayout.js b/dist/layout/FileLayout.js
-index 2ef0e205c4511fbb03ce4252f2dcf5c785726e56..d3fa6cb595a94f86974f9323fac56135a15acc10 100644
+index 603e7a19f4953dde3126a2b030ea118f79b94e49..b0909da47b358c2e5158e886d70390d6822238c3 100644
 --- a/dist/layout/FileLayout.js
 +++ b/dist/layout/FileLayout.js
-@@ -82,7 +82,10 @@ var FileLayout = class {
+@@ -87,7 +87,10 @@ var FileLayout = class {
  		const { model } = input;
  		const column = last.result.column.slice();
  		const patched = [];
@@ -1249,10 +1245,10 @@ index 2ef0e205c4511fbb03ce4252f2dcf5c785726e56..d3fa6cb595a94f86974f9323fac56135
  			const key = `a${model.lineId(line)}`;
  			const position = last.positions.get(key);
 diff --git a/dist/managers/InteractionManager.js b/dist/managers/InteractionManager.js
-index fdf127abf7907e1597005a59ee5b54a9ae29fee6..1099c08e5ddfd9455f2a4012050259ac223fda45 100644
+index d05e433a8d731890a5a531a3f7d3a418046442bb..a095a98c61c8a3113cc1d88cffc8db62047582e0 100644
 --- a/dist/managers/InteractionManager.js
 +++ b/dist/managers/InteractionManager.js
-@@ -378,11 +378,13 @@ var InteractionManager = class {
+@@ -382,11 +382,13 @@ var InteractionManager = class {
  	startGutterSelectionFromPointerDown(event) {
  		const { onGutterUtilityClick } = this.options;
  		if (onGutterUtilityClick == null) return;
@@ -1268,7 +1264,7 @@ index fdf127abf7907e1597005a59ee5b54a9ae29fee6..1099c08e5ddfd9455f2a4012050259ac
  		const anchor = selectedEndpoints?.top ?? point;
  		if (point == null || anchor == null) return;
  		event.preventDefault();
-@@ -567,6 +569,10 @@ var InteractionManager = class {
+@@ -571,6 +573,10 @@ var InteractionManager = class {
  		if (isLinePointerTarget(target) && target.numberColumn) this.showUtilityOnLine(this.toEventBaseProps(target));
  	}
  	placeUtility() {
@@ -1647,10 +1643,10 @@ index e0aa48d1217e111fa6573a2932fed9f85e8e5219..1eb06d699915b6e794a990d6dd9d2a6a
  //#endregion
  export { CodeView };
 diff --git a/dist/renderers/FileRenderer.js b/dist/renderers/FileRenderer.js
-index 540503f0ea47ce82d5882dd7d610b602992b53be..2bafa724ee9461f1f796e92b179d406feeccaf93 100644
+index daaab88210532aea9b81538b39d819bcc03d859e..89aae97f36b6fd216fc4e292c0f1a022385c94bc 100644
 --- a/dist/renderers/FileRenderer.js
 +++ b/dist/renderers/FileRenderer.js
-@@ -94,7 +94,8 @@ var FileRenderer = class {
+@@ -101,7 +101,8 @@ var FileRenderer = class {
  	* `retained` is a document the editor kept from an earlier session.
  	*/
  	startEditSession(file, retained) {
@@ -1660,7 +1656,7 @@ index 540503f0ea47ce82d5882dd7d610b602992b53be..2bafa724ee9461f1f796e92b179d406f
  		const { rowSource, model: previous } = this;
  		const renderCache = this.promoteReadyResult(file) ?? this.renderCache;
  		this.editSessionActive = true;
-@@ -405,7 +406,8 @@ var FileRenderer = class {
+@@ -417,7 +418,8 @@ var FileRenderer = class {
  		const cacheFile = newContent ? file : this.renderCache.file;
  		const model = this.modelFor(cacheFile);
  		const hasContent = file.contents.length > 0;
@@ -1670,7 +1666,7 @@ index 540503f0ea47ce82d5882dd7d610b602992b53be..2bafa724ee9461f1f796e92b179d406f
  		const canRenderFile = this.canRenderFile(file, options, forcePlainText);
  		const newRenderRange = !areRenderRangesEqual(this.renderCache.renderRange, renderRange);
  		const workerManager = this.getHighlightWorkerManager(file);
-@@ -436,15 +438,16 @@ var FileRenderer = class {
+@@ -448,15 +450,16 @@ var FileRenderer = class {
  			const hasLangs = highlighter != null && areLanguagesAttached(this.computedLang, highlighter);
  			const canHighlight = !forcePlainText && hasLangs;
  			const lazyLineAST = Number.isFinite(renderRange.totalLines);
@@ -1692,7 +1688,7 @@ index 540503f0ea47ce82d5882dd7d610b602992b53be..2bafa724ee9461f1f796e92b179d406f
  				};
  				if (canHighlight) this.cacheHighlightResult(file, {
  					result,
-@@ -483,12 +486,15 @@ var FileRenderer = class {
+@@ -495,12 +498,15 @@ var FileRenderer = class {
  		if (highlighter == null || !hasThemes || !hasLangs) highlighter = await this.initializeHighlighter();
  		return this.renderFileWithHighlighter(file, highlighter, forcePlainText, lazyLineAST);
  	}
@@ -1710,7 +1706,7 @@ index 540503f0ea47ce82d5882dd7d610b602992b53be..2bafa724ee9461f1f796e92b179d406f
  			}),
  			options
  		};
-@@ -499,14 +505,24 @@ var FileRenderer = class {
+@@ -511,14 +517,24 @@ var FileRenderer = class {
  			texts: model.lines.slice()
  		} : void 0;
  	}
@@ -1737,29 +1733,43 @@ index 540503f0ea47ce82d5882dd7d610b602992b53be..2bafa724ee9461f1f796e92b179d406f
  			lineIds: lines?.ids
  		};
  		if (rowSource != null && model.live && rowSource.model === model) {
+diff --git a/dist/search/CodeViewSearchManager.js b/dist/search/CodeViewSearchManager.js
+index 505180dc4694290e21be08e0727feea73b4ad65b..be322228b01d6e248e3a26ab61896c8cdb54d8a7 100644
+--- a/dist/search/CodeViewSearchManager.js
++++ b/dist/search/CodeViewSearchManager.js
+@@ -373,6 +373,11 @@ var CodeViewSearchManager = class {
+ 		this.state.current = match;
+ 		this.view.render();
+ 		const item = this.view.idToItem.get(match.itemId);
++		if (this.view.getEditor(match.itemId)?.__revealLongLineMatch(match.lineIndex, match.startCharacter, match.endCharacter)) {
++			this.view.clearPendingScroll();
++			this.queueHighlightPaint();
++			return;
++		}
+ 		if (item != null && this.isMatchHidden(item, match)) this.revealMatch(item, match);
+ 		else {
+ 			this.paintRanges();
 diff --git a/dist/search/SearchHighlighter.js b/dist/search/SearchHighlighter.js
-index 22d85aa225334e39ae642b0f3533b5aecaa98892..d713784d19e3a21776fbbe8c3b3b5f1ccc23bb71 100644
+index 9a84107b4d90ea736798780ffe720095c66f4abf..1ff51d63c519301f39daac6281d71aacfe6dbb51 100644
 --- a/dist/search/SearchHighlighter.js
 +++ b/dist/search/SearchHighlighter.js
-@@ -1,5 +1,7 @@
+@@ -1,6 +1,8 @@
+ import { findRangeAtPoint } from "./findRangeAtPoint.js";
 +import { longLineElements } from "../editor/longLine.js";
  //#region src/search/SearchHighlighter.ts
  const highlightsByDocument = /* @__PURE__ */ new WeakMap();
 +const boxKeys = /* @__PURE__ */ new WeakMap();
- function isAlreadyRegisteredError(error) {
- 	return error instanceof Error && error.name === "InvalidModificationError";
+ function canHitTest(registry) {
+ 	return "highlightsFromPoint" in registry;
  }
-@@ -7,6 +9,8 @@ var SearchHighlighter = class SearchHighlighter {
- 	highlights;
+@@ -48,10 +50,18 @@ var SearchHighlighter = class SearchHighlighter {
  	ranges = [];
+ 	markedButtons = [];
  	currentRange;
 +	boxes = [];
 +	staleBoxes = [];
  	constructor(highlights) {
  		this.highlights = highlights;
- 	}
-@@ -41,6 +45,12 @@ var SearchHighlighter = class SearchHighlighter {
- 		return new SearchHighlighter(highlights);
  	}
  	clear() {
 +		if (this.boxes.length > 0) {
@@ -1768,10 +1778,10 @@ index 22d85aa225334e39ae642b0f3533b5aecaa98892..d713784d19e3a21776fbbe8c3b3b5f1c
 +				for (const box of this.staleBoxes.splice(0)) box.remove();
 +			});
 +		}
- 		for (const { range, highlight } of this.ranges) highlight.delete(range);
- 		this.ranges.length = 0;
- 		this.currentRange = void 0;
-@@ -57,6 +67,42 @@ var SearchHighlighter = class SearchHighlighter {
+ 		const { ranges, markedButtons } = this;
+ 		for (const button of markedButtons) button.removeAttribute("data-search-match");
+ 		markedButtons.length = 0;
+@@ -84,6 +94,42 @@ var SearchHighlighter = class SearchHighlighter {
  		}
  	}
  	paintLine(row, matches) {
@@ -1811,35 +1821,43 @@ index 22d85aa225334e39ae642b0f3533b5aecaa98892..d713784d19e3a21776fbbe8c3b3b5f1c
 +			}
 +			return;
 +		}
+ 		const { highlights, ranges } = this;
  		const document = row.ownerDocument;
  		const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
- 		let offset = 0;
 diff --git a/dist/search/SearchPanelWidget.js b/dist/search/SearchPanelWidget.js
-index 14970e0ba17385d19ae26ad01a4921f69ce1d2ff..2849e77750cb7e6990b837cb127a93c28effacff 100644
+index b34d5886fae64c6655dd0038cc316d224371efc0..be27bc544caad55c4ce51f764e30bc0e61754ab0 100644
 --- a/dist/search/SearchPanelWidget.js
 +++ b/dist/search/SearchPanelWidget.js
-@@ -52,12 +52,15 @@ var SearchPanelWidget = class {
+@@ -54,7 +54,13 @@ var SearchPanelWidget = class {
  			});
  		};
- 		const matchResultElement = h("div", {
+ 		let searching = defaultQuery !== "";
+-		const matchResultElement = h("div", { dataset: { matches: "" } });
++		const matchResultElement = h("div", {
 +			id: "editor-search-status",
 +			role: "status",
- 			dataset: {
- 				matches: "",
- 				noMatches: ""
- 			},
- 			textContent: i18n.t("noSearchResults")
- 		});
++			dataset: { matches: "" }
++		});
 +		matchResultElement.setAttribute("aria-live", "polite");
- 		const updateCurrentMatch = (currentMatch) => {
- 			if (currentMatch === void 0) matchResultElement.textContent = i18n.t("searchResultCount", { count: matches.all.length });
- 			else {
-@@ -72,13 +75,25 @@ var SearchPanelWidget = class {
++		let patternError;
+ 		let spinnerMessageVersion;
+ 		const clearSearchingIndicator = () => {
+ 			spinnerMessageVersion = void 0;
+@@ -73,7 +79,7 @@ var SearchPanelWidget = class {
+ 				spinnerMessageVersion = i18n.version;
+ 			} else {
+ 				clearSearchingIndicator();
+-				matchResultElement.textContent = i18n.t("noSearchResults");
++				matchResultElement.textContent = patternError != null ? i18n.t("invalidRegex") : i18n.t("noSearchResults");
+ 			}
+ 			matchResultElement.toggleAttribute("data-no-matches", !searching);
+ 		};
+@@ -89,7 +95,19 @@ var SearchPanelWidget = class {
  		let matchesUpdated = false;
  		const updateMatches = (options) => {
  			matchesUpdated = true;
 -			const result = searchParams.text !== "" ? search(getSearchParamsSnapshot()) : { matches: [] };
-+			let patternError;
++			patternError = void 0;
 +			if (searchParams.regex && searchParams.text !== "") {
 +				try {
 +					new RegExp(searchParams.text, `g${searchParams.caseSensitive ? "" : "i"}m`);
@@ -1853,17 +1871,10 @@ index 14970e0ba17385d19ae26ad01a4921f69ce1d2ff..2849e77750cb7e6990b837cb127a93c2
 +			matchResultElement.title = patternError ?? "";
 +			const result = patternError == null && searchParams.text !== "" ? search(getSearchParamsSnapshot()) : { matches: [] };
  			matches.all = result.matches;
- 			const noMatches = matches.all.length === 0;
- 			prevButton.disabled = noMatches;
- 			nextButton.disabled = noMatches;
- 			if (noMatches) {
--				matchResultElement.textContent = i18n.t("noSearchResults");
-+				matchResultElement.textContent = patternError != null ? i18n.t("invalidRegex") : i18n.t("noSearchResults");
- 				matchResultElement.dataset.noMatches = "";
- 				matches.current = void 0;
- 				onUpdate(result);
+ 			searching = result.searching === true;
+ 			replaceButton.disabled = searching;
 diff --git a/dist/types.d.ts b/dist/types.d.ts
-index 9caf6542a81a4c6995d4b8ec9c00440343880f30..5fa25ea817b0b585a0e0669307307cea329689ab 100644
+index 09b73c1ad17869c74e013536cb522ea43fc1279c..32174caa5bb65bdd73aff6e0536d1c7aa735793c 100644
 --- a/dist/types.d.ts
 +++ b/dist/types.d.ts
 @@ -669,7 +669,10 @@ interface ForceFilePlainTextOptions {

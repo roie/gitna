@@ -3,16 +3,17 @@
 Only the active patches listed in `web/pnpm-workspace.yaml` belong here.
 Previous patch versions remain available in Git history.
 
-## Diffs 1.7.0-beta.4
+## Diffs 1.7.1
 
-`@pierre__diffs@1.7.0-beta.4.patch` carries Gitna's preview body slot,
+`@pierre__diffs@1.7.1.patch` carries Gitna's preview body slot,
 invalid-regex feedback, bounded large-file editing, and plain-text edit
 refresh. The patch also makes the gutter **+** follow the hovered line while no
 gutter or line selection is in progress, and start a comment draft on the
 pressed line, so a draft can move to another line.
 
 The preview body slot lets Gitna render its PDF and media previews inside
-Pierre's code view. Invalid search patterns mark the find input, describe the
+Pierre's code view. CodeView shows or hides each rendered body before it
+measures the item, so scroll targets use the real preview height. Invalid search patterns mark the find input, describe the
 error, and announce "Invalid regex" through the status element. Large edit
 sessions keep file contents and lines lazy, render only the requested window,
 and do no whole-document work per keystroke. Plain-text edits rewrite only the rows whose HTML changed and
