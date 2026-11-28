@@ -82,6 +82,33 @@ test('Find in Files keeps its query, focuses on shortcut, and opens matching lin
   await expect(search.getByText('No results found.')).toHaveCount(0)
 })
 
+test('Find in Files centers the clicked match in the editor', async ({ page, app }) => {
+  const query = 'unique_position_probe'
+  const lines = Array.from({ length: 240 }, (_, i) => (i === 119 ? query : `ordinary line ${i + 1}`))
+  writeFileSync(join(app.repo, 'position.txt'), `${lines.join('\n')}\n`)
+
+  await page.goto(app.url)
+  await expect(page.getByRole('button', { name: 'Open command palette' })).toBeVisible()
+  await page.keyboard.press('Control+Shift+f')
+  await page.getByRole('textbox', { name: 'Search files', exact: true }).fill(query)
+  const hit = page.getByRole('button', { name: 'Open position.txt:120', exact: true })
+  const row = page.locator('diffs-container [data-line="120"]').filter({ hasText: query })
+  const distanceFromCenter = () =>
+    row.evaluate((element) => {
+      const view = (element.getRootNode() as ShadowRoot).host.closest('.code-view')!
+      const viewport = view.getBoundingClientRect()
+      const line = element.getBoundingClientRect()
+      return Math.abs((line.top + line.height / 2 - viewport.top) / viewport.height - 0.5)
+    })
+
+  await hit.click()
+  await expect.poll(distanceFromCenter).toBeLessThan(0.1)
+  await page.keyboard.press('Control+Home')
+  await expect(row).not.toBeInViewport()
+  await hit.click()
+  await expect.poll(distanceFromCenter).toBeLessThan(0.1)
+})
+
 test('Source Control preserves its commit draft across search and a failed commit', async ({
   page,
   app,

@@ -887,13 +887,13 @@ export function Workbench({
       if (item?.type !== 'file') return false
       const lineCount = item.file.contents.split('\n').length
       const clampedLine = Math.max(1, Math.min(lineCount, line))
-      viewer.scrollTo({ type: 'line', id: path, lineNumber: clampedLine - 1, align: 'center' })
+      viewer.scrollTo({ type: 'line', id: path, lineNumber: clampedLine, align: 'center' })
       // SAFETY: Editable file items expose Pierre's Editor through the narrower DiffsEditor interface.
       const editor = viewer.getEditor(path) as unknown as
-        | { focus(options: { lineNumber: number; character: number }): void }
+        | { focus(options: { lineNumber: number; character: number; preventScroll: boolean }): void }
         | undefined
       if (editor == null) return false
-      editor.focus({ lineNumber: clampedLine, character: column })
+      editor.focus({ lineNumber: clampedLine, character: column, preventScroll: true })
       return true
     },
     [target?.filePath],
