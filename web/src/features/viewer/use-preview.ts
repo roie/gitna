@@ -18,12 +18,16 @@ export function usePreview(
   )
   const previewMode =
     previewFilePath == null ? 'editor' : (filePreviewModes.get(previewFilePath) ?? 'editor')
+  const [openingPreviewPath, setOpeningPreviewPath] = useState<string | null>(null)
+  if (openingPreviewPath != null && openingPreviewPath !== previewFilePath)
+    setOpeningPreviewPath(null)
   const setPreviewMode = useCallback(
     (mode: FilePreviewMode) => {
       if (previewFilePath == null) return
+      if (previewMode === 'editor' && mode !== 'editor') setOpeningPreviewPath(previewFilePath)
       setFilePreviewModes((modes) => new Map(modes).set(previewFilePath, mode))
     },
-    [previewFilePath],
+    [previewFilePath, previewMode],
   )
   const [cachedPreviewPath, setCachedPreviewPath] = useState<string | null>(null)
   const [cachedPreviewMode, setCachedPreviewMode] = useState<'preview' | 'split'>('split')
@@ -137,6 +141,7 @@ export function usePreview(
     handlePreviewMount,
     handlePreviewScroll,
     markdownPath,
+    openingPreviewPath,
     previewLabel,
     previewLayoutMode,
     previewMode,

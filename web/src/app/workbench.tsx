@@ -795,6 +795,7 @@ export function Workbench({
     handlePreviewMount,
     handlePreviewScroll,
     markdownPath,
+    openingPreviewPath,
     previewLabel,
     previewLayoutMode,
     previewMode,
@@ -969,7 +970,10 @@ export function Workbench({
   )
   const previewVisible =
     previewMode !== 'editor' &&
-    (markdownPath == null || markdownRender?.path === markdownPath || markdownLoadingVisible)
+    (markdownPath == null ||
+      markdownPath !== openingPreviewPath ||
+      markdownRender?.path === markdownPath ||
+      markdownLoadingVisible)
   const visibleMode = previewVisible ? previewMode : 'editor'
   const comparisonPending = target?.request?.scope === 'compare' && repository.compareLoading
   const comparisonError = target?.request?.scope === 'compare' ? repository.compareError : null
