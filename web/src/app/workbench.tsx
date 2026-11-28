@@ -492,23 +492,25 @@ export function Workbench({
       .filter((draft) => draft.dirty)
       .map((draft) =>
         window.setTimeout(() => {
-          void putDraft({
-            schema: 1,
-            documentId: draft.id,
-            clientId: draftClientIdRef.current!,
-            folderKey: draft.folderKey,
-            path: draft.path,
-            label: draft.label,
-            revision: draft.revision,
-            contents: draft.contents,
-            baselineHash: draft.baselineHash,
-            maxBytes: repository.draftMaxBytes(`untitled:${draft.id}`),
-            updatedAt: new Date().toISOString(),
-          }).catch((error: unknown) => {
-            setReviewActionError(
-              `Could not back up ${draft.label}: ${error instanceof Error ? error.message : String(error)}`,
-            )
-          })
+          void repository
+            .backUpUntitledDocument({
+              schema: 1,
+              documentId: draft.id,
+              clientId: draftClientIdRef.current!,
+              folderKey: draft.folderKey,
+              path: draft.path,
+              label: draft.label,
+              revision: draft.revision,
+              contents: draft.contents,
+              baselineHash: draft.baselineHash,
+              maxBytes: repository.draftMaxBytes(`untitled:${draft.id}`),
+              updatedAt: new Date().toISOString(),
+            })
+            .catch((error: unknown) => {
+              setReviewActionError(
+                `Could not back up ${draft.label}: ${error instanceof Error ? error.message : String(error)}`,
+              )
+            })
         }, 500),
       )
     return () => timers.forEach((timer) => window.clearTimeout(timer))
@@ -1175,7 +1177,12 @@ export function Workbench({
           },
         }
 
-  const dirtyPathsKey = [...worktreeDrafts.keys()].join('\0')
+  const dirtyPathsKey = [
+    ...worktreeDrafts.keys(),
+    ...untitledDocuments
+      .filter((document) => document.dirty)
+      .map((document) => `untitled:${document.id}`),
+  ].join('\0')
   const dirtyPaths = useMemo(
     () => new Set(dirtyPathsKey === '' ? [] : dirtyPathsKey.split('\0')),
     [dirtyPathsKey],

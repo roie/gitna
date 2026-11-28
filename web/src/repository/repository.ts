@@ -245,6 +245,8 @@ export class GitnaRepository {
   worktreeRename: { source: string; destination: string; version: number } | null = null
   private readonly documents = new DocumentStore()
   private readonly recoverySources = new Map<string, DraftRecord>()
+  private readonly untitledDraftWrites = new Map<string, Promise<void>>()
+  private readonly discardingUntitledDocuments = new Set<string>()
 
   repositoryPaths: string[] = []
   repositoryIgnoredPaths = new Set<string>()
@@ -927,31 +929,76 @@ export class GitnaRepository {
     return path
   }
 
-  async discardUntitledDocument(path: string): Promise<void> {
-    const document = this.untitledDocument(path)
-    if (document == null) return
-    const source = this.recoverySources.get(document.id)
-    const documentID = source?.documentId ?? document.id
-    const revision = source?.revision ?? document.revision
-    if (this.api.deleteDraft != null) {
+  async backUpUntitledDocument(record: DraftRecord): Promise<void> {
+    const document = this.documents.get(record.documentId)
+    if (
+      document == null ||
+      document.path != null ||
+      !document.dirty ||
+      this.discardingUntitledDocuments.has(document.id) ||
+      this.api.putDraft == null
+    )
+      return
+    const pending = (this.untitledDraftWrites.get(document.id) ?? Promise.resolve())
+      .catch(() => undefined)
+      .then(async () => {
+        await this.api.putDraft!(record)
+      })
+    this.untitledDraftWrites.set(document.id, pending)
+    try {
+      await pending
+    } finally {
+      if (this.untitledDraftWrites.get(document.id) === pending) {
+        this.untitledDraftWrites.delete(document.id)
+      }
+    }
+  }
+
+  private async removeUntitledBackups(
+    documentId: string,
+    revision: number,
+    retryStale = false,
+  ): Promise<void> {
+    if (this.api.deleteDraft == null) return
+    await this.untitledDraftWrites.get(documentId)?.catch(() => undefined)
+    const source = this.recoverySources.get(documentId)
+    const backups = [{ documentId, revision }]
+    if (source != null && source.documentId !== documentId) backups.unshift(source)
+    for (const backup of backups) {
       try {
-        await this.api.deleteDraft(documentID, revision)
+        await this.api.deleteDraft(backup.documentId, backup.revision)
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) {
           // The backup may already have been acknowledged and cleaned up.
-        } else if (error instanceof ApiError && error.status === 409 && this.api.drafts != null) {
+        } else if (
+          retryStale &&
+          error instanceof ApiError &&
+          error.status === 409 &&
+          this.api.drafts != null
+        ) {
           const current = (await this.api.drafts()).find(
-            (candidate) => candidate.documentId === documentID,
+            (candidate) => candidate.documentId === backup.documentId,
           )
           if (current == null) throw error
-          await this.api.deleteDraft(documentID, current.revision)
+          await this.api.deleteDraft(backup.documentId, current.revision)
         } else {
           throw error
         }
       }
-      this.recoverySources.delete(document.id)
     }
-    this.closeRepositoryFiles([path])
+    this.recoverySources.delete(documentId)
+  }
+
+  async discardUntitledDocument(path: string): Promise<void> {
+    const document = this.untitledDocument(path)
+    if (document == null) return
+    this.discardingUntitledDocuments.add(document.id)
+    try {
+      await this.removeUntitledBackups(document.id, document.revision, true)
+      this.closeRepositoryFiles([path])
+    } finally {
+      this.discardingUntitledDocuments.delete(document.id)
+    }
   }
 
   draftMaxBytes(path: string): number | undefined {
@@ -982,26 +1029,9 @@ export class GitnaRepository {
         baselineHash: saved.hash,
       },
     )
-    const recoverySource = this.recoverySources.get(document.id)
-    if (!acknowledged.dirty && this.api.deleteDraft != null) {
-      const backups = [
-        {
-          documentId: recoverySource?.documentId ?? document.id,
-          revision: recoverySource?.revision ?? submittedRevision,
-        },
-      ]
-      if (recoverySource != null && recoverySource.documentId !== document.id) {
-        backups.push({ documentId: document.id, revision: submittedRevision })
-      }
+    if (!acknowledged.dirty) {
       try {
-        for (const backup of backups) {
-          try {
-            await this.api.deleteDraft(backup.documentId, backup.revision)
-          } catch (error) {
-            if (!(error instanceof ApiError && error.status === 404)) throw error
-          }
-        }
-        this.recoverySources.delete(document.id)
+        await this.removeUntitledBackups(document.id, submittedRevision)
       } catch (error) {
         this.mutationError = `Saved ${destination}, but could not remove its recovery backup: ${error instanceof Error ? error.message : String(error)}`
       }
