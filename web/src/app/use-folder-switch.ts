@@ -7,6 +7,7 @@ import {
   startupTraceEnabled,
   type GitnaRepository,
 } from '../repository/repository'
+import { FIRST_OPEN_LOADING_DELAY_MS } from '../components/ui/loading'
 import { folderDisplayName, Opening } from './opening'
 import { resolveFolderHref } from './navigation'
 
@@ -46,7 +47,12 @@ export function markDestinationStartup(): void {
   }
 }
 
-function renderFolderLoadingDocument(newTab: Window, path: string, colorMode: ColorMode) {
+function renderFolderLoadingDocument(
+  newTab: Window,
+  path: string,
+  colorMode: ColorMode,
+  deadline: number,
+) {
   const document = newTab.document
   document.documentElement.lang = 'en'
   document.documentElement.dataset.colorMode = colorMode
@@ -84,7 +90,7 @@ function renderFolderLoadingDocument(newTab: Window, path: string, colorMode: Co
   const host = document.createElement('div')
   document.body.replaceChildren(host)
   const root = createRoot(host)
-  root.render(createElement(Opening, { path, startedAt: performance.now(), logoURL }))
+  root.render(createElement(Opening, { path, deadline, logoURL }))
   newTab.addEventListener('pagehide', () => root.unmount(), { once: true })
 }
 
@@ -249,11 +255,12 @@ export function useFolderSwitch({
     (path: string): Promise<void> => {
       const reason = repository.getActionDisabledReason('open-folder')
       if (reason != null) return Promise.reject(new ActionGuardError(reason))
+      const deadline = performance.now() + FIRST_OPEN_LOADING_DELAY_MS
       const newTab = window.open()
       if (newTab == null) {
         return Promise.reject(new Error('Allow pop-ups to open this folder in a new tab.'))
       }
-      renderFolderLoadingDocument(newTab, path, colorMode)
+      renderFolderLoadingDocument(newTab, path, colorMode, deadline)
       return repository
         .openFolder(path)
         .then((result) => {
@@ -261,7 +268,16 @@ export function useFolderSwitch({
           if (target.origin !== window.location.origin) {
             throw new Error('folder route must remain on the current Gitna origin')
           }
-          if (!newTab.closed) newTab.location.replace(target.href)
+          if (newTab.closed) return
+          try {
+            newTab.sessionStorage.setItem(
+              'gitna:folder-open-deadline',
+              String(performance.timeOrigin + deadline),
+            )
+          } catch {
+            // Storage can be blocked by browser privacy settings (https://html.spec.whatwg.org/multipage/webstorage.html#dom-sessionstorage).
+          }
+          newTab.location.replace(target.href)
         })
         .catch((error: unknown) => {
           if (!newTab.closed) newTab.close()

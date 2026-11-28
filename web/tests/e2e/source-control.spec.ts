@@ -3477,13 +3477,36 @@ test('Gitna Home searches recent folders and protects dirty drafts', async ({ pa
     },
     { times: 1 },
   )
+  const context = page.context()
+  const workbench = '**/assets/workbench-*.js'
+  const snapshot = '**/home-other-folder/api/v1/snapshot'
+  let releaseWorkbench!: () => void
+  let releaseSnapshot!: () => void
+  const workbenchGate = new Promise<void>((resolve) => {
+    releaseWorkbench = resolve
+  })
+  const snapshotGate = new Promise<void>((resolve) => {
+    releaseSnapshot = resolve
+  })
+  await context.route(workbench, async (route) => {
+    await workbenchGate
+    await route.continue()
+  })
+  await context.route(snapshot, async (route) => {
+    await snapshotGate
+    await route.continue()
+  })
   const popupPromise = page.waitForEvent('popup')
   await openOtherInNewTab.click()
   const otherPage = await popupPromise
   try {
-    await expect(
-      otherPage.getByRole('heading', { name: `Opening ${basename(otherFolder)}`, exact: true }),
-    ).toBeVisible()
+    const opening = otherPage.getByRole('heading', {
+      name: `Opening ${basename(otherFolder)}`,
+      exact: true,
+    })
+    await otherPage.waitForTimeout(400)
+    await expect(opening).toBeHidden()
+    await expect(opening).toBeVisible()
     const loadingLogo = otherPage.locator('[data-folder-loading] img:visible')
     await expect(loadingLogo).toBeVisible()
     await expect
@@ -3494,8 +3517,19 @@ test('Gitna Home searches recent folders and protects dirty drafts', async ({ pa
     if (process.env.GITNA_CAPTURE_REVIEW_FIXES) {
       await otherPage.screenshot({ path: '/tmp/gitna-folder-loading-title.png', fullPage: true })
     }
+    releaseFolderOpen()
+    const startup = otherPage.locator('[data-startup-loading] .startup-content')
+    await expect(startup).toHaveCSS('animation-delay', '0s')
+    releaseWorkbench()
+    await expect(otherPage.getByRole('heading', { name: 'Loading repository…' })).toBeVisible({
+      timeout: 1000,
+    })
   } finally {
     releaseFolderOpen()
+    releaseWorkbench()
+    releaseSnapshot()
+    await context.unroute(workbench)
+    await context.unroute(snapshot)
   }
   await expect(otherPage).toHaveTitle(`${basename(otherFolder)} - Gitna`)
   await expect(otherPage).toHaveURL(/\/home-other-folder\/$/)

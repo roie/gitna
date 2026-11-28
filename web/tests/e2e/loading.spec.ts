@@ -136,13 +136,17 @@ test('a late Graph pane uses the folder acceptance deadline', async ({ page, app
 test('a slow snapshot gets one status before the pane grace period', async ({ page, app }) => {
   await page.goto(app.url)
   const disclosure = page.locator('button[data-section="graph"]')
+  const path = page.getByRole('combobox', { name: 'Folder path' })
+  await expect(path).toHaveValue(app.repo)
   await switchAway(page, app.repo)
   const snapshot = await hold(page, new URL('api/v1/snapshot', app.url).href)
+  const folders = await hold(page, new URL('api/v1/folders', app.url).href)
   const graph = await hold(page, `${new URL('api/v1/graph', app.url).href}?*`)
   try {
     await pause(page)
     await page.goBack()
     const route = await snapshot.request
+    await expect(path).toHaveValue(app.repo)
     const folderStatus = page.getByRole('heading', { name: 'Loading repository…' })
     const graphStatus = page.getByRole('heading', { name: 'Loading graph…' })
     await page.clock.runFor(801)
@@ -161,6 +165,9 @@ test('a slow snapshot gets one status before the pane grace period', async ({ pa
     await graphRoute.continue()
   } finally {
     snapshot.release()
+    const foldersRoute = folders.isRequested() ? await folders.request : undefined
+    await foldersRoute?.continue()
+    folders.release()
     graph.release()
   }
 })

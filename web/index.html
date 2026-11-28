@@ -42,7 +42,7 @@
         to { visibility: visible; }
       }
       [data-startup-loading][aria-busy="true"] .startup-content {
-        animation: show-loading 0s 200ms both;
+        animation: show-loading 0s var(--startup-loading-delay, 200ms) both;
       }
       .startup-content {
         min-width: 0;

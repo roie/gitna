@@ -176,6 +176,20 @@ export function App({
   }, [])
 
   useEffect(() => {
+    if (prepared == null || folderPath != null) return
+    const saveFolderPath = () => {
+      const path = prepared.snapshot?.root
+      const state = window.history.state
+      if (path == null || state?.gitnaFolderURL !== folderURL || state.gitnaFolderPath === path) {
+        return
+      }
+      window.history.replaceState({ ...state, gitnaFolderPath: path }, '')
+    }
+    saveFolderPath()
+    return prepared.subscribe(saveFolderPath)
+  }, [folderPath, folderURL, prepared])
+
+  useEffect(() => {
     const onSearchShortcut = (event: KeyboardEvent) => {
       if (
         !(event.ctrlKey || event.metaKey) ||

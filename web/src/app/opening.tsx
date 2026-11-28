@@ -7,16 +7,16 @@ export function folderDisplayName(path: string): string {
 
 export function Opening({
   path,
-  startedAt = 0,
+  deadline,
   logoURL,
 }: {
   path: string
-  startedAt?: number
+  deadline: number
   logoURL?: string
 }) {
   const name = folderDisplayName(path)
   return (
-    <Loading operation={path} startedAt={startedAt}>
+    <Loading operation={path} deadline={deadline}>
       <main
         aria-busy="true"
         aria-labelledby="folder-loading-title"

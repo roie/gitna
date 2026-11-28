@@ -2,6 +2,7 @@
 import { createRoot } from 'react-dom/client'
 
 import { App } from './app/app'
+import { FIRST_OPEN_LOADING_DELAY_MS } from './components/ui/loading'
 import { DeferredPDFPreview } from './features/viewer/preview/deferred-pdf-preview'
 import { Theme } from './lib/theme/theme-root'
 import { startPreferenceSync } from './lib/preferences'
@@ -33,10 +34,19 @@ async function mountApp(root: HTMLElement): Promise<void> {
   const disconnect = prepared.connectEvents()
   try {
     const { Workbench } = await import('./app/workbench')
+    const deadline = Number(document.documentElement.dataset.folderOpenDeadline)
+    const openedAt = Number.isFinite(deadline) ? deadline - FIRST_OPEN_LOADING_DELAY_MS : 0
     createRoot(root).render(
       <App
         Workbench={Workbench}
-        initialDestination={{ folderURL, openedAt: 0, firstOpen: true, prepared, disconnect }}
+        initialDestination={{
+          folderURL,
+          folderPath: window.history.state?.gitnaFolderPath,
+          openedAt,
+          firstOpen: true,
+          prepared,
+          disconnect,
+        }}
       />,
     )
   } catch (error) {

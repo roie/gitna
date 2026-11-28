@@ -1,4 +1,15 @@
 const root = document.documentElement
+try {
+  const storedDeadline = sessionStorage.getItem('gitna:folder-open-deadline')
+  if (storedDeadline != null) {
+    sessionStorage.removeItem('gitna:folder-open-deadline')
+    const deadline = Number(storedDeadline) - performance.timeOrigin
+    if (Number.isFinite(deadline)) {
+      root.dataset.folderOpenDeadline = String(deadline)
+      root.style.setProperty('--startup-loading-delay', `${Math.max(0, deadline - performance.now())}ms`)
+    }
+  }
+} catch {}
 const standalonePDF = new URLSearchParams(location.search).has('pdf')
 const workbenchModule = document.querySelector('meta[name="gitna-workbench-module"]')
 if (!standalonePDF && workbenchModule != null) {
