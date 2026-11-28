@@ -45,6 +45,19 @@ export const themeController = createThemeController({
   defaultMode: 'system',
 })
 
+export function themeLoaded(): Promise<void> {
+  return new Promise((resolve) => {
+    const check = () => {
+      const { resolvedTheme, resolutionError } = themeController.getState()
+      if (resolvedTheme == null && resolutionError == null) return
+      unsubscribe()
+      resolve()
+    }
+    const unsubscribe = themeController.subscribe(check)
+    check()
+  })
+}
+
 export function Theme({ children }: { children: ReactNode }) {
   const { resolvedColorScheme, resolvedTheme } = useThemeController(themeController)
   useLayoutEffect(() => {

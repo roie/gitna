@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from './app/app'
 import { FIRST_OPEN_LOADING_DELAY_MS } from './components/ui/loading'
 import { DeferredPDFPreview } from './features/viewer/preview/deferred-pdf-preview'
-import { Theme } from './lib/theme/theme-root'
+import { Theme, themeLoaded } from './lib/theme/theme-root'
 import { startPreferenceSync } from './lib/preferences'
 import { createFolderRepository } from './repository/repository-provider'
 
@@ -19,6 +19,7 @@ root.className = 'flex h-dvh min-h-0 flex-col'
 startPreferenceSync()
 async function mountApp(root: HTMLElement): Promise<void> {
   if (pdfPath != null) {
+    await themeLoaded()
     createRoot(root).render(
       <Theme>
         <DeferredPDFPreview path={pdfPath} standalone />
@@ -33,7 +34,7 @@ async function mountApp(root: HTMLElement): Promise<void> {
   void prepared.refreshCurrentFolder()
   const disconnect = prepared.connectEvents()
   try {
-    const { Workbench } = await import('./app/workbench')
+    const [{ Workbench }] = await Promise.all([import('./app/workbench'), themeLoaded()])
     const deadline = Number(document.documentElement.dataset.folderOpenDeadline)
     const openedAt = Number.isFinite(deadline) ? deadline - FIRST_OPEN_LOADING_DELAY_MS : 0
     createRoot(root).render(

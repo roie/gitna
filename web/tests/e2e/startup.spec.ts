@@ -42,3 +42,29 @@ test('startup enables current repository actions before the exact file count', a
     releaseCount()
   }
 })
+
+test('the workbench first paints in the dark theme on a fresh dark-mode load', async ({
+  page,
+  app,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.route('**/pierre-dark-soft-*.js', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    await route.continue()
+  })
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      if (document.querySelector('[aria-label="Open command palette"]') == null) return
+      observer.disconnect()
+      Object.assign(window, {
+        firstPaintBackground: getComputedStyle(document.body).backgroundColor,
+      })
+    }).observe(document, { childList: true, subtree: true })
+  })
+  await page.goto(app.url)
+  await expect(page.getByRole('button', { name: 'Open command palette' })).toBeVisible()
+  const final = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  expect(
+    await page.evaluate(() => (window as { firstPaintBackground?: string }).firstPaintBackground),
+  ).toBe(final)
+})
