@@ -14,13 +14,14 @@ import (
 
 // StatusResult holds the parsed parts of a porcelain v2 status run.
 type StatusResult struct {
-	HeadOID    string
-	HeadBranch string
-	Upstream   string
-	Ahead      int
-	Behind     int
-	Staged     []protocol.FileChange
-	Unstaged   []protocol.FileChange
+	hasUnmerged bool
+	HeadOID     string
+	HeadBranch  string
+	Upstream    string
+	Ahead       int
+	Behind      int
+	Staged      []protocol.FileChange
+	Unstaged    []protocol.FileChange
 }
 
 // Status reads the repository's source-control state through porcelain v2
@@ -43,7 +44,7 @@ func (r Repository) Status(ctx context.Context, runner Runner) (protocol.RepoSna
 
 	op := DetectOperation(r)
 	var conflicts []protocol.ConflictEntry
-	if op != protocol.OperationNone {
+	if sr.hasUnmerged {
 		conflicts, _ = r.ListConflicts(ctx, runner)
 	}
 
@@ -99,6 +100,7 @@ func ParseStatus(raw []byte) (StatusResult, error) {
 			}
 			appendChange(&sr, f...)
 		case 'u':
+			sr.hasUnmerged = true
 			// Unmerged records: u <XY> <sub> <m1> <m2> <m3> <mW> <h1> <h2> <h3> <path>
 			fields := strings.Split(string(tok), " ")
 			if len(fields) < 10 {

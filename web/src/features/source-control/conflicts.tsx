@@ -6,13 +6,12 @@ import { useRepository } from '../../repository/repository-provider'
 export function Conflicts({ onError }: { onError: (error: string | null) => void }) {
   const repository = useRepository()
   const operation = repository.snapshot?.operation
-  if (
-    operation !== 'merge' &&
-    operation !== 'rebase' &&
-    operation !== 'cherry-pick' &&
-    operation !== 'revert'
-  )
-    return null
+  const activeOperation =
+    operation === 'merge' ||
+    operation === 'rebase' ||
+    operation === 'cherry-pick' ||
+    operation === 'revert'
+  if (!activeOperation && repository.conflicts.length === 0) return null
   const disabledReason = repository.getActionDisabledReason('display')
   const labels: Record<string, string> = {
     merge: 'Merge in progress',
@@ -36,7 +35,9 @@ export function Conflicts({ onError }: { onError: (error: string | null) => void
   return (
     <section className="conflict-bar mb-2 rounded-lg border border-warning/40 bg-warning/5 p-2">
       <div className="mb-2 flex items-center gap-2">
-        <strong className="min-w-0 flex-1 text-xs">{labels[operation]}</strong>
+        <strong className="min-w-0 flex-1 text-xs">
+          {activeOperation ? labels[operation] : 'Unresolved conflicts'}
+        </strong>
         <span className="text-[11px] text-muted-foreground">{unresolved} unresolved</span>
       </div>
       {repository.conflicts.map((conflict: ConflictEntry) => (
@@ -88,26 +89,28 @@ export function Conflicts({ onError }: { onError: (error: string | null) => void
           </Button>
         </div>
       ))}
-      <div className="mt-2 flex justify-end gap-2">
-        <Button
-          size="xs"
-          variant="outline"
-          disabled={disabledReason != null}
-          title={disabledReason ?? undefined}
-          onClick={() => void run({ op: `${operation}-abort` as 'merge-abort' })}
-        >
-          Abort
-        </Button>
-        <Button
-          size="xs"
-          variant="default"
-          disabled={unresolved > 0 || disabledReason != null}
-          title={disabledReason ?? undefined}
-          onClick={() => void run({ op: `${operation}-continue` as 'merge-continue' })}
-        >
-          Continue
-        </Button>
-      </div>
+      {activeOperation && (
+        <div className="mt-2 flex justify-end gap-2">
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={disabledReason != null}
+            title={disabledReason ?? undefined}
+            onClick={() => void run({ op: `${operation}-abort` as 'merge-abort' })}
+          >
+            Abort
+          </Button>
+          <Button
+            size="xs"
+            variant="default"
+            disabled={unresolved > 0 || disabledReason != null}
+            title={disabledReason ?? undefined}
+            onClick={() => void run({ op: `${operation}-continue` as 'merge-continue' })}
+          >
+            Continue
+          </Button>
+        </div>
+      )}
     </section>
   )
 }

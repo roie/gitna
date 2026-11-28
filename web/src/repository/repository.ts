@@ -505,13 +505,7 @@ export class GitnaRepository {
             this.conflictsRequest += 1
             this.conflictsLoading = false
             this.conflictsError = null
-            this.conflicts =
-              next.operation === 'merge' ||
-              next.operation === 'rebase' ||
-              next.operation === 'cherry-pick' ||
-              next.operation === 'revert'
-                ? (next.conflicts ?? [])
-                : []
+            this.conflicts = next.conflicts ?? []
           }
           this.pendingFileMembershipRefresh = 'unknown'
           this.error = null

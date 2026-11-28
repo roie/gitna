@@ -142,6 +142,10 @@ func TestStashApplyConflict(t *testing.T) {
 	if err := repo.StashApply(context.Background(), runner, "stash@{0}"); !errors.Is(err, ErrStashConflict) {
 		t.Fatalf("StashApply = %v, want ErrStashConflict", err)
 	}
+	snapshot, err := repo.Status(t.Context(), runner)
+	if err != nil || snapshot.Operation != protocol.OperationNone || len(snapshot.Conflicts) != 1 || snapshot.Conflicts[0].Path != "a.txt" {
+		t.Fatalf("stash conflict missing from snapshot: %+v, %v", snapshot, err)
+	}
 	// The conflicting stash is preserved.
 	stashes, err := repo.ListStashes(context.Background(), runner)
 	if err != nil {
