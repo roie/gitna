@@ -1969,13 +1969,10 @@ export function Workbench({
                   >
                     {target != null && renderedTargetKeyRef.current !== target.key && (
                       <Loading operation={target.key}>
-                        <div
-                          role="status"
-                          className="pointer-events-none absolute z-20 max-w-full rounded border border-border bg-background px-3 py-2 text-xs text-muted-foreground"
-                          style={{ insetBlockEnd: '0.75rem', insetInlineEnd: '0.75rem' }}
-                        >
-                          {target.filePath == null ? 'Fetching diff…' : 'Opening file…'}
-                        </div>
+                        <Status
+                          title={target.filePath == null ? 'Fetching diff…' : 'Opening file…'}
+                          className="pointer-events-none absolute inset-0 z-20 [&>section]:w-fit [&>section]:rounded [&>section]:border [&>section]:border-border [&>section]:bg-background"
+                        />
                       </Loading>
                     )}
                     <div

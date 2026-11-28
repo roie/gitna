@@ -528,6 +528,58 @@ for (const delay of [80, 199, 201, 1200]) {
   })
 }
 
+test('opening files from Files keeps fast switches quiet and centers slow feedback', async ({
+  page,
+  app,
+}) => {
+  for (const path of ['first.txt', 'fast.txt', 'slow.txt']) {
+    writeFileSync(join(app.repo, path), `Contents of ${path}\n`)
+  }
+  await page.goto(app.url)
+  const files = page.locator('button[data-section="repository"]')
+  if ((await files.getAttribute('aria-expanded')) === 'false') await files.click()
+  const tree = page.locator('#gitna-repository-tree__tree')
+  const file = (path: string) => tree.getByRole('treeitem', { name: path, exact: true })
+  const content = (path: string) =>
+    page.locator('[data-line]').filter({ hasText: `Contents of ${path}` })
+  await file('first.txt').click()
+  await expect(content('first.txt')).toBeVisible()
+  const fast = await hold(page, '**/api/v1/worktree/file?*path=fast.txt*')
+  const slow = await hold(page, '**/api/v1/worktree/file?*path=slow.txt*')
+  const status = page.getByRole('status').filter({ hasText: 'Opening file' })
+  try {
+    await pause(page)
+    await file('fast.txt').click()
+    const fastRoute = await fast.request
+    await page.clock.runFor(150)
+    await expect(status).toHaveCount(0)
+    await fastRoute.continue()
+    fast.release()
+    await expect(content('fast.txt')).toBeVisible()
+    await page.clock.runFor(100)
+    await expect(status).toHaveCount(0)
+
+    await file('slow.txt').click()
+    const slowRoute = await slow.request
+    await page.clock.runFor(199)
+    await expect(status).toHaveCount(0)
+    await page.clock.runFor(2)
+    await expect(status).toHaveCount(1)
+    await expect(status).toBeVisible()
+    const viewerBox = (await page.locator('.code-view').boundingBox())!
+    const statusBox = (await status.boundingBox())!
+    expect(statusBox.x + statusBox.width / 2).toBeCloseTo(viewerBox.x + viewerBox.width / 2, 0)
+    expect(statusBox.y + statusBox.height / 2).toBeCloseTo(viewerBox.y + viewerBox.height / 2, 0)
+    await slowRoute.continue()
+    slow.release()
+    await expect(content('slow.txt')).toBeVisible()
+    await expect(status).toHaveCount(0)
+  } finally {
+    fast.release()
+    slow.release()
+  }
+})
+
 test('obsolete file loads cannot resurrect an indicator after rapid switching', async ({
   page,
   app,
