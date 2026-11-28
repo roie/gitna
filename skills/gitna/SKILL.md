@@ -22,7 +22,7 @@ You use Gitna through the `gitna` command:
 
 | Command | What it does |
 | --- | --- |
-| `gitna [folder]` | Opens a folder (default: the current directory) in Gitna and the browser. It keeps running until it is stopped. |
+| `gitna [path]` | Opens a folder (default: the current directory) in Gitna and the browser. A file path opens its folder with that file selected. It keeps running until it is stopped. |
 | `gitna skill` | Prints this skill as Markdown. It installs nothing. |
 | `gitna conversations COMMAND` | Takes part in Conversations. The commands are experimental; `gitna conversations --help` lists the current ones. |
 

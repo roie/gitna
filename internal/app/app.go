@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	neturl "net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -490,9 +491,41 @@ func shutdownServer(server *http.Server, timeout time.Duration) error {
 // Run starts the workbench session for path and blocks until ctx is cancelled
 // or the server fails. path must be an existing directory; Git worktrees open
 // at their repository root. The session binds to a loopback-only OS-assigned port.
+func splitOpenTarget(path string) (folder, file string) {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return path, ""
+	}
+	info, err := os.Stat(resolved)
+	if err != nil || info.IsDir() {
+		return path, ""
+	}
+	absolute, err := filepath.Abs(resolved)
+	if err != nil {
+		return path, ""
+	}
+	return filepath.Dir(absolute), absolute
+}
+
+func openFileQuery(root, file string) (string, error) {
+	if file == "" {
+		return "", nil
+	}
+	relative, err := filepath.Rel(root, file)
+	if err != nil || !filepath.IsLocal(relative) {
+		return "", fmt.Errorf("open file: %q is outside %q", file, root)
+	}
+	return "?" + neturl.Values{"open": {filepath.ToSlash(relative)}}.Encode(), nil
+}
+
 func Run(ctx context.Context, path, version string) error {
 	runner := &gitx.ExecRunner{}
-	repo, err := gitx.OpenFolder(ctx, runner, path)
+	folderPath, filePath := splitOpenTarget(path)
+	repo, err := gitx.OpenFolder(ctx, runner, folderPath)
+	if err != nil {
+		return fmt.Errorf("app: %w", err)
+	}
+	openQuery, err := openFileQuery(repo.Root, filePath)
 	if err != nil {
 		return fmt.Errorf("app: %w", err)
 	}
@@ -582,7 +615,7 @@ func Run(ctx context.Context, path, version string) error {
 	}
 	defer func() { manager.Close(); registry.close() }()
 
-	url := fmt.Sprintf("http://%s%s", host, registry.initialHref())
+	url := fmt.Sprintf("http://%s%s%s", host, registry.initialHref(), openQuery)
 	browserHandler := server.Security{
 		Token:     token,
 		Host:      host,

@@ -28,10 +28,21 @@ async function mountApp(root: HTMLElement): Promise<void> {
     return
   }
 
+  const location = new URL(window.location.href)
+  const openPath = location.searchParams.get('open')
+  if (openPath != null) {
+    location.searchParams.delete('open')
+    window.history.replaceState(window.history.state, '', location)
+  }
   const folderURL =
     (window.history.state?.gitnaFolderURL as string | undefined) ?? window.location.href
   const prepared = createFolderRepository(folderURL)
-  void prepared.refreshCurrentFolder()
+  const initialRefresh = prepared.refreshCurrentFolder()
+  if (openPath != null) {
+    void initialRefresh
+      .then(() => prepared.openRepositoryFile(openPath))
+      .catch((error: unknown) => console.error(`Could not open ${openPath}`, error))
+  }
   const disconnect = prepared.connectEvents()
   try {
     const [{ Workbench }] = await Promise.all([import('./app/workbench'), themeLoaded()])

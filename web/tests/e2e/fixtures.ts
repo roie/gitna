@@ -88,9 +88,10 @@ export async function startGitna(
   binary: string,
   repo: string,
   env: NodeJS.ProcessEnv = process.env,
+  target = repo,
 ): Promise<{ child: ChildProcess; url: string; root: string }> {
   const fixtureRoot = dirname(repo)
-  const child = spawn(binary, [repo], {
+  const child = spawn(binary, [target], {
     detached: process.platform !== 'win32',
     env: {
       ...env,

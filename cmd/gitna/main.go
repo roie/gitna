@@ -97,7 +97,7 @@ func parseCLIArgs(args []string) (cliOptions, error) {
 		return options, nil
 	}
 	if len(paths) > 1 {
-		return cliOptions{}, fmt.Errorf("expected at most one folder path, got %d", len(paths))
+		return cliOptions{}, fmt.Errorf("expected at most one path, got %d", len(paths))
 	}
 	if len(paths) == 1 {
 		options.path = paths[0]
@@ -109,12 +109,12 @@ func printUsage(output io.Writer) {
 	fmt.Fprint(output, `Gitna — a local Git workbench in your browser.
 
 Usage:
-  gitna [options] [folder]
+  gitna [options] [path]
   gitna skill
   gitna conversations COMMAND ...
 
 Arguments:
-  folder    Path to a folder or Git repository (default: current directory)
+  path      Folder, Git repository, or file to open (default: current directory)
 
 Commands:
   skill           Print the bundled Gitna agent skill (Markdown); installs nothing
@@ -128,5 +128,6 @@ Examples:
   gitna
   gitna .
   gitna ~/code/project
+  gitna README.md
 `)
 }
