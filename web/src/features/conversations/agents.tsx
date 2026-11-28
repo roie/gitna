@@ -5,7 +5,6 @@ import {
   IconEllipsis,
   IconPencil,
   IconPlus,
-  IconSparkle,
   IconTerminal,
   IconTrash,
   IconUnlink,
@@ -389,7 +388,15 @@ export function Agents({ model }: { model: ConversationsModel }) {
       >
         <DropdownMenuTrigger asChild>
           <Button type="button" variant="ghost" size="xs">
-            <IconSparkle aria-hidden="true" className="size-3" />
+            <svg aria-hidden="true" className="size-3" viewBox="0 0 16 16" fill="currentColor">
+              <circle cx="8" cy="1.75" r="1.25" />
+              <path d="M7.25 2.5h1.5v2h-1.5z" />
+              <path
+                fillRule="evenodd"
+                d="M4.5 4.5h7a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3h-7a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3Zm1 3.75a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Zm5 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z"
+              />
+              <path d="M0 8.5a1 1 0 0 1 1-1h.5v4H1a1 1 0 0 1-1-1zm16 0a1 1 0 0 0-1-1h-.5v4h.5a1 1 0 0 0 1-1z" />
+            </svg>
             Agents
           </Button>
         </DropdownMenuTrigger>
