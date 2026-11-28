@@ -766,6 +766,38 @@ for (const mode of ['files', 'commits'] as const) {
   })
 }
 
+test('Find in Files after reload centers delayed feedback in the sidebar', async ({
+  page,
+  app,
+}) => {
+  await page.goto(app.url)
+  const pending = await hold(page, '**/find-in-files-*.js')
+  try {
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Open command palette' })).toBeVisible()
+    await pause(page)
+    await page.keyboard.press('Control+Shift+f')
+    const route = await pending.request
+    const sidebar = page.getByRole('complementary', { name: 'Search', exact: true })
+    const status = sidebar.getByRole('status').filter({ hasText: 'Loading search…' })
+    await page.clock.runFor(199)
+    await expect(status).toHaveCount(0)
+    await page.clock.runFor(2)
+    await expect(status).toBeVisible()
+    const pane = (await sidebar.boundingBox())!
+    const indicator = (await status.boundingBox())!
+    expect(Math.abs(indicator.x + indicator.width / 2 - (pane.x + pane.width / 2))).toBeLessThan(1)
+    expect(Math.abs(indicator.y + indicator.height / 2 - (pane.y + pane.height / 2))).toBeLessThan(1)
+    await route.continue()
+    pending.release()
+    await page.clock.resume()
+    await expect(sidebar.getByRole('textbox', { name: 'Search files', exact: true })).toBeFocused()
+    await expect(status).toHaveCount(0)
+  } finally {
+    pending.release()
+  }
+})
+
 test('workspace search delays its label but renders results immediately after cancellation', async ({
   page,
   app,

@@ -1866,7 +1866,7 @@ export function Workbench({
                   <Suspense
                     fallback={
                       <Loading>
-                        <div role="status">Loading search…</div>
+                        <Status className="h-full" title="Loading search…" />
                       </Loading>
                     }
                   >
