@@ -68,3 +68,24 @@ test('the workbench first paints in the dark theme on a fresh dark-mode load', a
     await page.evaluate(() => (window as { firstPaintBackground?: string }).firstPaintBackground),
   ).toBe(final)
 })
+
+test('header actions stay enabled while the page first connects', async ({ page, app }) => {
+  await page.addInitScript(() => {
+    const seen: string[] = []
+    new MutationObserver(() => {
+      const button = document.querySelector<HTMLButtonElement>(
+        '[aria-label="Reveal folder in file manager"]',
+      )
+      if (button != null && seen.at(-1) !== String(button.disabled))
+        seen.push(String(button.disabled))
+    }).observe(document, { childList: true, subtree: true, attributes: true })
+    Object.assign(window, { revealDisabledStates: seen })
+  })
+  await page.goto(app.url)
+  await expect(page.getByRole('button', { name: 'Reveal folder in file manager' })).toBeEnabled()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Reveal folder in file manager' })).toBeEnabled()
+  expect(
+    await page.evaluate(() => (window as { revealDisabledStates?: string[] }).revealDisabledStates),
+  ).toEqual(['false'])
+})

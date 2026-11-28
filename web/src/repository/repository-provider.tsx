@@ -12,10 +12,12 @@ import { GitnaRepository } from './repository'
 const RepositoryContext = createContext<GitnaRepository | null>(null)
 
 export function createFolderRepository(baseURL?: string) {
-  return new GitnaRepository(
+  const repository = new GitnaRepository(
     createApi(baseURL),
     baseURL == null ? undefined : new URL('api/v1/events', baseURL).href,
   )
+  repository.serverReachable = true
+  return repository
 }
 
 export function RepositoryProvider({

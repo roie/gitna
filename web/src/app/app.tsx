@@ -63,7 +63,6 @@ export function App({
       if (signal?.aborted) return
       const openedAt = performance.now()
       const prepared = createFolderRepository(target.href)
-      prepared.serverReachable = true
       await firstReadOrDeadline(prepared.refreshCurrentFolder(), signal)
       if (signal?.aborted) return
       window.history.pushState(
