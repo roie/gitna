@@ -89,6 +89,99 @@ for (const externalEdit of [false, true]) {
   })
 }
 
+for (const revert of ['never', 'before baseline read', 'after baseline read'] as const) {
+  test(`a fresh diff replaces a mismatched file cache: revert ${revert}`, async ({ page, app }) => {
+    await page.goto(app.url)
+    await page.locator('[data-section="repository"]').click()
+    await page
+      .locator('#gitna-repository-tree__tree')
+      .getByRole('treeitem', { name: 'modified.txt', exact: true })
+      .click()
+    const fileEditor = page.getByRole('textbox', { name: 'modified.txt', exact: true })
+    await expect(fileEditor).toContainText('unstaged change')
+    await openUnstaged(page, 'two-hunk.txt')
+    const path = join(app.repo, 'modified.txt')
+    writeFileSync(path, 'external B\n')
+    const editor = await openUnstaged(page, 'modified.txt')
+    await expect(editor).toContainText('external B')
+
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    await page.route('**/api/v1/worktree/file?path=modified.txt', async (route) => {
+      await held
+      await route.continue()
+    })
+    const writes: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'PUT' && request.url().includes('/api/v1/worktree/file')) {
+        writes.push(request.postData() ?? '')
+      }
+    })
+    const baselineRequested = page.waitForRequest('**/api/v1/worktree/file?path=modified.txt')
+    await append(page, editor, ' mine')
+    await baselineRequested
+    const draft = await editor.textContent()
+    if (revert === 'before baseline read') writeFileSync(path, 'unstaged change\n')
+    const baselineLoaded = page.waitForResponse('**/api/v1/worktree/file?path=modified.txt')
+    release()
+    const baseline = await (await baselineLoaded).json()
+    expect(baseline.content).toBe(
+      revert === 'before baseline read' ? 'unstaged change\n' : 'external B\n',
+    )
+    if (revert === 'after baseline read') writeFileSync(path, 'unstaged change\n')
+
+    if (revert === 'before baseline read') {
+      await page.keyboard.press('Control+s')
+      await expect(
+        page.getByText('modified.txt changed on disk. Your unsaved changes are kept.', {
+          exact: true,
+        }),
+      ).toBeVisible()
+      expect(writes).toEqual([])
+    } else {
+      const saved = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PUT' && response.url().includes('/api/v1/worktree/file'),
+      )
+      await page.keyboard.press('Control+s')
+      const response = await saved
+      expect(response.status()).toBe(revert === 'never' ? 200 : 409)
+      expect(JSON.parse(response.request().postData() ?? '{}').expectedHash).toBe(baseline.hash)
+      if (revert === 'after baseline read') {
+        await expect(
+          page.getByText('worktree file changed: "modified.txt"', { exact: true }),
+        ).toBeVisible()
+      }
+    }
+    expect(readFileSync(path, 'utf8')).toBe(
+      revert === 'never' ? 'external B mine\n' : 'unstaged change\n',
+    )
+    await expect(editor).toHaveText(draft ?? '')
+    await expect(page.locator('.code-view').getByLabel('Unsaved changes')).toHaveCount(
+      revert === 'never' ? 0 : 1,
+    )
+  })
+}
+
+test('an ordinary file draft keeps its baseline when edited in a diff', async ({ page, app }) => {
+  await page.goto(app.url)
+  await page.locator('[data-section="repository"]').click()
+  await page
+    .locator('#gitna-repository-tree__tree')
+    .getByRole('treeitem', { name: 'modified.txt', exact: true })
+    .click()
+  const editor = page.getByRole('textbox', { name: 'modified.txt', exact: true })
+  await append(page, editor, ' ordinary draft')
+  const diff = await openUnstaged(page, 'modified.txt')
+  await expect(diff).toContainText('ordinary draft')
+  await append(page, diff, ' and diff')
+  await page.keyboard.press('Control+s')
+  await expect
+    .poll(() => readFileSync(join(app.repo, 'modified.txt'), 'utf8'))
+    .toBe('unstaged change\n ordinary draft and diff')
+  await expect(page.locator('.code-view').getByLabel('Unsaved changes')).toHaveCount(0)
+})
+
 test('a diff draft and the editor tab share one unsaved state', async ({ page, app }) => {
   await page.goto(app.url)
   const editor = await openUnstaged(page, 'modified.txt')
@@ -290,6 +383,36 @@ test('an undo after saving a diff survives the refresh that follows the save', a
   await expect(editor).not.toContainText('saved')
   await page.keyboard.press('Control+Shift+z')
   await expect(editor).toContainText('saved')
+})
+
+test('an undo can be saved before the diff refresh following its first save', async ({
+  page,
+  app,
+}) => {
+  await page.goto(app.url)
+  const editor = await openUnstaged(page, 'modified.txt')
+  await append(page, editor, ' saved')
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/v1/review?*', async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.keyboard.press('Control+s')
+  const unsaved = page.locator('.code-view').getByLabel('Unsaved changes')
+  await expect(unsaved).toHaveCount(0)
+  expect(readFileSync(join(app.repo, 'modified.txt'), 'utf8')).toBe('unstaged change saved\n')
+  await page.keyboard.press('Control+z')
+  await expect(unsaved).toHaveCount(1)
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' && response.url().includes('/api/v1/worktree/file'),
+  )
+  await page.keyboard.press('Control+s')
+  expect((await saved).status()).toBe(200)
+  await expect(unsaved).toHaveCount(0)
+  expect(readFileSync(join(app.repo, 'modified.txt'), 'utf8')).toBe('unstaged change\n')
+  release()
 })
 
 test('a refresh that started during an edit leaves a diff undone since then', async ({

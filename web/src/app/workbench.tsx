@@ -1,5 +1,5 @@
 import { isHomePath } from './navigation'
-import type { FileContents } from '@pierre/diffs'
+import type { FileContents, FileDiffMetadata } from '@pierre/diffs'
 import { EditStateManager, type EditorViewState } from '@pierre/diffs/edit'
 import { type CodeViewHandle, useWorkerPool } from '@pierre/diffs/react'
 import { buildPaletteCommands } from './commands'
@@ -1309,8 +1309,25 @@ export function Workbench({
   )
   const baselineLoadsRef = useRef(new Map<string, Promise<void>>())
   const diffDraftsRef = useRef(new Map<string, FileContents | undefined>())
+  const diffBaselinesRef = useRef(
+    new Map<string, { diff: FileDiffMetadata; file: WorktreeFile }>(),
+  )
   const handleDiffEdit = useCallback(
-    (path: string, file: FileContents, reviewedContents: string) => {
+    (path: string, file: FileContents, diff: FileDiffMetadata) => {
+      const reviewedContents = diff.additionLines.join('')
+      const cached = worktreeFilesRef.current.get(path)
+      const bound = diffBaselinesRef.current.get(path)
+      if (
+        !worktreeDraftsRef.current.has(path) &&
+        cached != null &&
+        cached.content !== reviewedContents &&
+        !(bound?.diff === diff && bound.file === cached)
+      ) {
+        const nextFiles = new Map(worktreeFilesRef.current)
+        nextFiles.delete(path)
+        worktreeFilesRef.current = nextFiles
+        setWorktreeFiles(nextFiles)
+      }
       const saved = worktreeFilesRef.current.get(path)?.content ?? reviewedContents
       if (!worktreeDraftsRef.current.has(path) && file.contents === saved) return
       EditStateManager.clear('file', `${reviewCacheNamespace}worktree:${path}`)
@@ -1325,6 +1342,7 @@ export function Workbench({
             const nextFiles = new Map(worktreeFilesRef.current).set(path, loaded)
             worktreeFilesRef.current = nextFiles
             setWorktreeFiles(nextFiles)
+            diffBaselinesRef.current.set(path, { diff, file: loaded })
           })
           .catch((error: unknown) =>
             setReviewActionError(error instanceof Error ? error.message : String(error)),
@@ -1335,6 +1353,7 @@ export function Workbench({
       setRecentlySavedPath((current) => (current === path ? null : current))
       const next = new Map(worktreeDraftsRef.current)
       const baseline = worktreeFilesRef.current.get(path)
+      if (baseline != null) diffBaselinesRef.current.set(path, { diff, file: baseline })
       if (
         savingPathRef.current !== path &&
         baseline != null &&
@@ -1388,6 +1407,10 @@ export function Workbench({
         const nextFiles = new Map(worktreeFilesRef.current).set(path, saved)
         worktreeFilesRef.current = nextFiles
         setWorktreeFiles(nextFiles)
+        const bound = diffBaselinesRef.current.get(path)
+        if (bound?.file === baseline) {
+          diffBaselinesRef.current.set(path, { diff: bound.diff, file: saved })
+        }
         const activeDraft = worktreeDraftsRef.current.get(path)
         if (activeDraft?.contents === submittedContent) {
           const nextDrafts = new Map(worktreeDraftsRef.current)

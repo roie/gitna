@@ -223,7 +223,7 @@ interface ViewerProps {
   gitnaOpenFileAction?: GitnaOpenFileAction
   gitnaConversations?: GitnaConversationActions
   onDraftChange?: (open: boolean) => void
-  onDiffEdit?: (path: string, file: FileContents, reviewedContents: string) => void
+  onDiffEdit?: (path: string, file: FileContents, diff: FileDiffMetadata) => void
   dirtyPaths?: ReadonlySet<string>
 }
 
@@ -741,7 +741,7 @@ export const Viewer = memo(function Viewer({
       item: CodeViewItem<CommentMetadata>,
     ) => {
       if (item.type === 'diff') {
-        onDiffEdit?.(item.fileDiff.name, event.file, item.fileDiff.additionLines.join(''))
+        onDiffEdit?.(item.fileDiff.name, event.file, item.fileDiff)
       } else gitnaEditorActions?.onChange(item.id, event.file, event.editor.getViewState())
     },
   )
