@@ -1312,6 +1312,9 @@ export function Workbench({
           .readWorktreeFile(path)
           .then((loaded) => {
             if (worktreeFilesRef.current.has(path)) return
+            if (loaded.content !== reviewedContents) {
+              throw new Error(`${path} changed on disk. Your unsaved changes are kept.`)
+            }
             const nextFiles = new Map(worktreeFilesRef.current).set(path, loaded)
             worktreeFilesRef.current = nextFiles
             setWorktreeFiles(nextFiles)

@@ -34,6 +34,61 @@ test('edits the working tree side of an unstaged diff and saves it', async ({ pa
   expect(errors).toEqual([])
 })
 
+for (const externalEdit of [false, true]) {
+  test(`a delayed diff baseline ${externalEdit ? 'rejects an intervening external edit' : 'saves matching displayed content'}`, async ({
+    page,
+    app,
+  }) => {
+    await page.goto(app.url)
+    const editor = await openUnstaged(page, 'modified.txt')
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const writes: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'PUT' && request.url().includes('/api/v1/worktree/file')) {
+        writes.push(request.postData() ?? '')
+      }
+    })
+    await page.route('**/api/v1/worktree/file?path=modified.txt', async (route) => {
+      await held
+      await route.continue()
+    })
+    const baselineRequested = page.waitForRequest('**/api/v1/worktree/file?path=modified.txt')
+    await append(page, editor, ' my draft')
+    await baselineRequested
+    const draft = await editor.textContent()
+    if (externalEdit) writeFileSync(join(app.repo, 'modified.txt'), 'external edit\n')
+    await page.keyboard.press('Control+s')
+    expect(writes).toEqual([])
+    const baselineLoaded = page.waitForResponse('**/api/v1/worktree/file?path=modified.txt')
+    release()
+    await baselineLoaded
+
+    if (externalEdit) {
+      await expect(
+        page.getByText('modified.txt changed on disk. Your unsaved changes are kept.', {
+          exact: true,
+        }),
+      ).toBeVisible()
+      expect(readFileSync(join(app.repo, 'modified.txt'), 'utf8')).toBe('external edit\n')
+      await expect(editor).toHaveText(draft ?? '')
+      await expect(page.locator('.code-view').getByLabel('Unsaved changes')).toHaveCount(1)
+      // Further edits and saves must not adopt the conflicting read as their baseline.
+      await append(page, editor, ' still mine')
+      await page.keyboard.press('Control+s')
+      await expect(editor).toContainText('my draft still mine')
+      expect(writes).toEqual([])
+      expect(readFileSync(join(app.repo, 'modified.txt'), 'utf8')).toBe('external edit\n')
+    } else {
+      await expect
+        .poll(() => readFileSync(join(app.repo, 'modified.txt'), 'utf8'))
+        .toBe('unstaged change my draft\n')
+      await expect(page.locator('.code-view').getByLabel('Unsaved changes')).toHaveCount(0)
+      expect(writes).toHaveLength(1)
+    }
+  })
+}
+
 test('a diff draft and the editor tab share one unsaved state', async ({ page, app }) => {
   await page.goto(app.url)
   const editor = await openUnstaged(page, 'modified.txt')
