@@ -333,13 +333,13 @@ func (s *slowRepo) Stashes(ctx context.Context) ([]protocol.StashEntry, error) {
 func (s *slowRepo) StashPush(ctx context.Context, _ string, _ bool) error {
 	return s.block(ctx)
 }
-func (s *slowRepo) StashApply(ctx context.Context, _ string) error {
+func (s *slowRepo) StashApply(ctx context.Context, _, _ string) error {
 	return s.block(ctx)
 }
-func (s *slowRepo) StashPop(ctx context.Context, _ string) error {
+func (s *slowRepo) StashPop(ctx context.Context, _, _ string) error {
 	return s.block(ctx)
 }
-func (s *slowRepo) StashDrop(ctx context.Context, _ string) error {
+func (s *slowRepo) StashDrop(ctx context.Context, _, _ string) error {
 	return s.block(ctx)
 }
 func (s *slowRepo) Tags(ctx context.Context) ([]protocol.Tag, error) {

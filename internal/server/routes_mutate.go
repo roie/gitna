@@ -81,6 +81,8 @@ type mutationRequest struct {
 	// Ref names the stash entry or history target for stash apply/pop/drop,
 	// cherry-pick, revert, and reset.
 	Ref string `json:"ref,omitempty"`
+	// OID binds stash apply/pop/drop to the entry selected by the client.
+	OID string `json:"oid,omitempty"`
 	// Mode selects the reset mode (soft, mixed, or hard).
 	Mode string `json:"mode,omitempty"`
 	// IncludeUntracked requests that a stash push carry untracked files too.
@@ -239,11 +241,11 @@ func (s *Server) handleOperation(w http.ResponseWriter, r *http.Request) {
 	case OpStashPush:
 		err = s.repo.StashPush(ctx, req.Message, req.IncludeUntracked)
 	case OpStashApply:
-		err = s.repo.StashApply(ctx, req.Ref)
+		err = s.repo.StashApply(ctx, req.Ref, req.OID)
 	case OpStashPop:
-		err = s.repo.StashPop(ctx, req.Ref)
+		err = s.repo.StashPop(ctx, req.Ref, req.OID)
 	case OpStashDrop:
-		err = s.repo.StashDrop(ctx, req.Ref)
+		err = s.repo.StashDrop(ctx, req.Ref, req.OID)
 	case OpTagCreate:
 		err = s.repo.CreateTag(ctx, req.Name, req.Start, req.Message)
 	case OpTagDelete:
@@ -334,6 +336,9 @@ func writeMutationError(w http.ResponseWriter, r *http.Request, s *Server, err e
 	case errors.Is(err, gitx.ErrBranchNotMerged):
 		status = http.StatusConflict
 		body["code"] = "branch-not-merged"
+	case errors.Is(err, gitx.ErrStaleStash):
+		status = http.StatusConflict
+		body["code"] = "stale-stash"
 	case errors.Is(err, gitx.ErrNoStash):
 		status = http.StatusNotFound
 	case errors.Is(err, gitx.ErrNoTag):

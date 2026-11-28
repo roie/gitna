@@ -107,16 +107,16 @@ func (w *workbenchRepo) StashPush(ctx context.Context, message string, untracked
 	return w.queue.Do(ctx, func(ctx context.Context) error { return w.repo.StashPush(ctx, w.runner, message, untracked) })
 }
 
-func (w *workbenchRepo) StashApply(ctx context.Context, ref string) error {
-	return w.queue.Do(ctx, func(ctx context.Context) error { return w.repo.StashApply(ctx, w.runner, ref) })
+func (w *workbenchRepo) StashApply(ctx context.Context, ref, oid string) error {
+	return w.queue.Do(ctx, func(ctx context.Context) error { return w.repo.StashApply(ctx, w.runner, ref, oid) })
 }
 
-func (w *workbenchRepo) StashPop(ctx context.Context, ref string) error {
-	return w.queue.Do(ctx, func(ctx context.Context) error { return w.repo.StashPop(ctx, w.runner, ref) })
+func (w *workbenchRepo) StashPop(ctx context.Context, ref, oid string) error {
+	return w.queue.Do(ctx, func(ctx context.Context) error { return w.repo.StashPop(ctx, w.runner, ref, oid) })
 }
 
-func (w *workbenchRepo) StashDrop(ctx context.Context, ref string) error {
-	return w.queue.Do(ctx, func(ctx context.Context) error { return w.repo.StashDrop(ctx, w.runner, ref) })
+func (w *workbenchRepo) StashDrop(ctx context.Context, ref, oid string) error {
+	return w.queue.Do(ctx, func(ctx context.Context) error { return w.repo.StashDrop(ctx, w.runner, ref, oid) })
 }
 
 func (w *workbenchRepo) Tags(ctx context.Context) ([]protocol.Tag, error) {

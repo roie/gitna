@@ -3,6 +3,7 @@ package gitx
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -17,6 +18,9 @@ var ErrStashConflict = errors.New("gitx: stash does not apply cleanly")
 // ErrNoStash is returned when an operation names a stash that no longer exists
 // (the list shifted between the read and the action).
 var ErrNoStash = errors.New("gitx: no such stash")
+
+// ErrStaleStash requires a fresh selection before a positional mutation.
+var ErrStaleStash = errors.New("gitx: stash selection changed; refresh and select the stash again")
 
 // stashListFormat is the machine-readable stash list. %gd is the stash@{n}
 // reflog reference, %H the stash commit, and %gs the reflog subject carrying
@@ -99,35 +103,47 @@ func (r Repository) StashPush(ctx context.Context, runner Runner, message string
 	return nil
 }
 
-// StashApply restores a stash onto the worktree, leaving the entry in place.
-func (r Repository) StashApply(ctx context.Context, runner Runner, ref string) error {
-	return r.stashOperate(ctx, runner, "stash apply", "apply", ref)
+// StashApply restores the selected object, even if its list position changed.
+func (r Repository) StashApply(ctx context.Context, runner Runner, ref, oid string) error {
+	return r.stashOperate(ctx, runner, "stash apply", "apply", ref, oid)
 }
 
 // StashPop restores a stash and removes the entry. On conflict the entry is
 // kept by git and ErrStashConflict is returned.
-func (r Repository) StashPop(ctx context.Context, runner Runner, ref string) error {
-	return r.stashOperate(ctx, runner, "stash pop", "pop", ref)
+func (r Repository) StashPop(ctx context.Context, runner Runner, ref, oid string) error {
+	return r.stashOperate(ctx, runner, "stash pop", "pop", ref, oid)
 }
 
 // StashDrop removes a stash entry. The stash must already exist; refs that
 // point at nothing map to ErrNoStash.
-func (r Repository) StashDrop(ctx context.Context, runner Runner, ref string) error {
-	return r.stashOperate(ctx, runner, "stash drop", "drop", ref)
+func (r Repository) StashDrop(ctx context.Context, runner Runner, ref, oid string) error {
+	return r.stashOperate(ctx, runner, "stash drop", "drop", ref, oid)
 }
 
-func (r Repository) stashOperate(ctx context.Context, runner Runner, action, verb, ref string) error {
+func (r Repository) stashOperate(ctx context.Context, runner Runner, action, verb, ref, oid string) error {
 	if err := validateRevision(ref); err != nil {
 		return err
 	}
-	verified, err := runner.Run(ctx, r.Root, "rev-parse", "--verify", "--quiet", ref+"^{commit}")
+	if _, err := hex.DecodeString(oid); err != nil || (len(oid) != 40 && len(oid) != 64) {
+		return protocol.ErrInvalidRef
+	}
+	target := ref
+	if verb == "apply" {
+		target = oid
+	}
+	verified, err := runner.Run(ctx, r.Root, "rev-parse", "--verify", "--quiet", target+"^{commit}")
 	if err != nil {
 		return err
 	}
 	if verified.ExitCode != 0 {
 		return ErrNoStash
 	}
-	res, err := runner.Run(ctx, r.Root, "stash", verb, ref)
+	if !strings.EqualFold(strings.TrimSpace(string(verified.Stdout)), oid) {
+		return ErrStaleStash
+	}
+	// Git's positional pop/drop has no compare-and-delete primitive. This
+	// rejects stale selections, but is not atomic against external writers.
+	res, err := runner.Run(ctx, r.Root, "stash", verb, target)
 	if err != nil {
 		return err
 	}

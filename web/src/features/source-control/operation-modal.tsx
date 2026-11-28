@@ -234,7 +234,9 @@ export function OperationModal({ kind, onClose, onConfirm, onError }: OperationM
                 disabled={disabledReason != null}
                 title={disabledReason ?? 'Apply stash'}
                 onClick={() =>
-                  void run(() => repository.operation({ op: 'stash-apply', ref: stash.ref }))
+                  void run(() =>
+                    repository.operation({ op: 'stash-apply', ref: stash.ref, oid: stash.oid }),
+                  )
                 }
               >
                 Apply
@@ -245,7 +247,9 @@ export function OperationModal({ kind, onClose, onConfirm, onError }: OperationM
                 disabled={disabledReason != null}
                 title={disabledReason ?? 'Pop stash'}
                 onClick={() =>
-                  void run(() => repository.operation({ op: 'stash-pop', ref: stash.ref }))
+                  void run(() =>
+                    repository.operation({ op: 'stash-pop', ref: stash.ref, oid: stash.oid }),
+                  )
                 }
               >
                 Pop
@@ -260,7 +264,8 @@ export function OperationModal({ kind, onClose, onConfirm, onError }: OperationM
                     title: `Drop ${stash.ref}?`,
                     message: 'This permanently removes the stash. Gitna cannot undo this action.',
                     confirmLabel: 'Drop stash',
-                    run: () => repository.operation({ op: 'stash-drop', ref: stash.ref }),
+                    run: () =>
+                      repository.operation({ op: 'stash-drop', ref: stash.ref, oid: stash.oid }),
                   })
                 }
               >

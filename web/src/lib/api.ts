@@ -105,6 +105,8 @@ export interface MutateRequest {
   /** Stash entry ref for stash apply/pop/drop, or the target of a history
    * mutation (cherry-pick, revert, reset). */
   ref?: string
+  /** Selected stash object ID, required for stash apply/pop/drop. */
+  oid?: string
   /** Reset mode: soft, mixed, or hard. */
   mode?: string
   /** Carry untracked files with a stash push. */
@@ -606,6 +608,7 @@ export function createApi(baseURL?: string): ApiClient {
         remote: request.remote,
         force: request.force,
         ref: request.ref,
+        oid: request.oid,
         mode: request.mode,
         includeUntracked: request.includeUntracked,
         message: request.message,

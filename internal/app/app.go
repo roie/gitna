@@ -337,21 +337,21 @@ func (a *repoAdapter) StashPush(ctx context.Context, message string, includeUntr
 	})
 }
 
-func (a *repoAdapter) StashApply(ctx context.Context, ref string) error {
+func (a *repoAdapter) StashApply(ctx context.Context, ref, oid string) error {
 	return a.queue.Do(ctx, func(ctx context.Context) error {
-		return a.current().StashApply(ctx, a.runner, ref)
+		return a.current().StashApply(ctx, a.runner, ref, oid)
 	})
 }
 
-func (a *repoAdapter) StashPop(ctx context.Context, ref string) error {
+func (a *repoAdapter) StashPop(ctx context.Context, ref, oid string) error {
 	return a.queue.Do(ctx, func(ctx context.Context) error {
-		return a.current().StashPop(ctx, a.runner, ref)
+		return a.current().StashPop(ctx, a.runner, ref, oid)
 	})
 }
 
-func (a *repoAdapter) StashDrop(ctx context.Context, ref string) error {
+func (a *repoAdapter) StashDrop(ctx context.Context, ref, oid string) error {
 	return a.queue.Do(ctx, func(ctx context.Context) error {
-		return a.current().StashDrop(ctx, a.runner, ref)
+		return a.current().StashDrop(ctx, a.runner, ref, oid)
 	})
 }
 

@@ -75,7 +75,7 @@ func TestStashLifecycle(t *testing.T) {
 		t.Fatalf("stash entry = %+v", stashes[0])
 	}
 
-	expectOK(t, h.post("stash-apply", map[string]any{"ref": "stash@{0}"}), "stash-apply")
+	expectOK(t, h.post("stash-apply", map[string]any{"ref": "stash@{0}", "oid": stashes[0].OID}), "stash-apply")
 	if got := h.readFile("file.txt"); got != "work\n" {
 		t.Fatalf("after apply file.txt = %q, want work", got)
 	}
@@ -83,14 +83,83 @@ func TestStashLifecycle(t *testing.T) {
 		t.Fatalf("apply must keep the stash entry")
 	}
 
-	expectOK(t, h.post("stash-drop", map[string]any{"ref": "stash@{0}"}), "stash-drop")
+	expectOK(t, h.post("stash-drop", map[string]any{"ref": "stash@{0}", "oid": stashes[0].OID}), "stash-drop")
 	if len(stashesOf(t, h)) != 0 {
 		t.Fatalf("drop must remove the stash entry")
 	}
 
-	rec := h.post("stash-pop", map[string]any{"ref": "stash@{0}"})
+	rec := h.post("stash-pop", map[string]any{"ref": "stash@{0}", "oid": stashes[0].OID})
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("pop missing stash status = %d, want 404", rec.Code)
+	}
+}
+
+func TestStashOperationsKeepSelectedIdentityAfterListChanges(t *testing.T) {
+	for _, op := range []string{"stash-apply", "stash-pop", "stash-drop"} {
+		t.Run(op, func(t *testing.T) {
+			h := newHarness(t)
+			h.writeFile("file.txt", "base\n")
+			h.commitAll("base")
+			h.writeFile("file.txt", "selected A\n")
+			git(t, h.root, "stash", "push", "-qm", "A")
+			selected := stashesOf(t, h)[0]
+			// An external writer shifts the position captured by the client.
+			h.writeFile("file.txt", "new B\n")
+			git(t, h.root, "stash", "push", "-qm", "B")
+			before := git(t, h.root, "stash", "list", "--format=%gd:%H")
+			rec := h.post(op, map[string]any{"ref": selected.Ref, "oid": selected.OID})
+			if op == "stash-apply" {
+				expectOK(t, rec, op)
+				if got := h.readFile("file.txt"); got != "selected A\n" {
+					t.Fatalf("applied wrong stash: %q", got)
+				}
+			} else {
+				if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"code":"stale-stash"`) {
+					t.Fatalf("stale selection: status=%d body=%s", rec.Code, rec.Body)
+				}
+				if got := h.readFile("file.txt"); got != "base\n" {
+					t.Fatalf("stale operation changed worktree: %q", got)
+				}
+				if got := h.status(); got != "" {
+					t.Fatalf("stale operation changed index/worktree: %q", got)
+				}
+			}
+			if after := git(t, h.root, "stash", "list", "--format=%gd:%H"); after != before {
+				t.Fatalf("stash list changed: before=%q after=%q", before, after)
+			}
+			if op != "stash-apply" {
+				// A fresh selection of A at its new position can be acted on.
+				fresh := stashesOf(t, h)[1]
+				expectOK(t, h.post(op, map[string]any{"ref": fresh.Ref, "oid": fresh.OID}), op)
+				remaining := stashesOf(t, h)
+				if len(remaining) != 1 || remaining[0].Message != "B" {
+					t.Fatalf("fresh selection removed wrong stash: %+v", remaining)
+				}
+			}
+		})
+	}
+}
+
+func TestStashOperationsRequireObjectIdentity(t *testing.T) {
+	for _, op := range []string{"stash-apply", "stash-pop", "stash-drop"} {
+		for _, oid := range []string{"", "HEAD", "abcd", strings.Repeat("z", 40)} {
+			t.Run(op+"/"+oid, func(t *testing.T) {
+				h := newHarness(t)
+				h.writeFile("file.txt", "base\n")
+				h.commitAll("base")
+				h.writeFile("file.txt", "stash\n")
+				git(t, h.root, "stash", "push", "-qm", "keep")
+				before := stashesOf(t, h)[0]
+				rec := h.post(op, map[string]any{"ref": before.Ref, "oid": oid})
+				if rec.Code != http.StatusBadRequest {
+					t.Fatalf("invalid identity: status=%d body=%s", rec.Code, rec.Body)
+				}
+				after := stashesOf(t, h)
+				if len(after) != 1 || after[0] != before || h.status() != "" || h.readFile("file.txt") != "base\n" {
+					t.Fatal("invalid identity mutated repository")
+				}
+			})
+		}
 	}
 }
 
@@ -106,7 +175,7 @@ func TestStashIncludeUntrackedAndConflict(t *testing.T) {
 		t.Fatalf("after stash -u status = %q, want clean", got)
 	}
 
-	expectOK(t, h.post("stash-pop", map[string]any{"ref": "stash@{0}"}), "stash-pop")
+	expectOK(t, h.post("stash-pop", map[string]any{"ref": "stash@{0}", "oid": stashesOf(t, h)[0].OID}), "stash-pop")
 	if got := h.status(); got != " M file.txt\n?? u.txt\n" {
 		t.Fatalf("after pop status = %q", got)
 	}
@@ -117,7 +186,7 @@ func TestStashIncludeUntrackedAndConflict(t *testing.T) {
 	expectOK(t, h.post("stash-push", map[string]any{"message": "conflicting"}), "stash-push")
 	h.writeFile("file.txt", "other\n")
 	h.commitAll("other")
-	rec := h.post("stash-apply", map[string]any{"ref": "stash@{0}"})
+	rec := h.post("stash-apply", map[string]any{"ref": "stash@{0}", "oid": stashesOf(t, h)[0].OID})
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("conflicting apply status = %d, want 409 (%s)", rec.Code, rec.Body)
 	}

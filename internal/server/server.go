@@ -50,9 +50,9 @@ type Repo interface {
 	PushSetUpstream(ctx context.Context, remote, branch string) error
 	Stashes(ctx context.Context) ([]protocol.StashEntry, error)
 	StashPush(ctx context.Context, message string, includeUntracked bool) error
-	StashApply(ctx context.Context, ref string) error
-	StashPop(ctx context.Context, ref string) error
-	StashDrop(ctx context.Context, ref string) error
+	StashApply(ctx context.Context, ref, oid string) error
+	StashPop(ctx context.Context, ref, oid string) error
+	StashDrop(ctx context.Context, ref, oid string) error
 	Tags(ctx context.Context) ([]protocol.Tag, error)
 	CreateTag(ctx context.Context, name, target, message string) error
 	DeleteTag(ctx context.Context, name string) error

@@ -20,9 +20,9 @@ func TestOperationStashOps(t *testing.T) {
 	}{
 		{OpStashPush, mutationRequest{Message: "wip", IncludeUntracked: true}, "push:wip:untracked=true"},
 		{OpStashPush, mutationRequest{Message: "plain"}, "push:plain:untracked=false"},
-		{OpStashApply, mutationRequest{Ref: "stash@{0}"}, "apply:stash@{0}"},
-		{OpStashPop, mutationRequest{Ref: "stash@{1}"}, "pop:stash@{1}"},
-		{OpStashDrop, mutationRequest{Ref: "stash@{0}"}, "drop:stash@{0}"},
+		{OpStashApply, mutationRequest{Ref: "stash@{0}", OID: "selected-oid"}, "apply:stash@{0}:selected-oid"},
+		{OpStashPop, mutationRequest{Ref: "stash@{1}", OID: "selected-oid"}, "pop:stash@{1}:selected-oid"},
+		{OpStashDrop, mutationRequest{Ref: "stash@{0}", OID: "selected-oid"}, "drop:stash@{0}:selected-oid"},
 	} {
 		rec := postOperation(t, repo, tc.op, tc.req)
 		if rec.Code != http.StatusOK {
@@ -34,9 +34,9 @@ func TestOperationStashOps(t *testing.T) {
 	if !reflect.DeepEqual(repo.stashCalls, []string{
 		"push:wip:untracked=true",
 		"push:plain:untracked=false",
-		"apply:stash@{0}",
-		"pop:stash@{1}",
-		"drop:stash@{0}",
+		"apply:stash@{0}:selected-oid",
+		"pop:stash@{1}:selected-oid",
+		"drop:stash@{0}:selected-oid",
 	}) {
 		t.Fatalf("stashCalls = %v", repo.stashCalls)
 	}
@@ -117,6 +117,7 @@ func TestOperationMapsErrors(t *testing.T) {
 	}{
 		{"stash conflict", gitx.ErrStashConflict, OpStashApply, mutationRequest{Ref: "stash@{0}"}, http.StatusConflict, "conflict"},
 		{"cherry-pick conflict", gitx.ErrConflict, OpCherryPick, mutationRequest{Ref: "abc"}, http.StatusConflict, "conflict"},
+		{"stale stash", gitx.ErrStaleStash, OpStashDrop, mutationRequest{Ref: "stash@{0}", OID: "selected-oid"}, http.StatusConflict, "stale-stash"},
 		{"missing stash", gitx.ErrNoStash, OpStashPop, mutationRequest{Ref: "stash@{0}"}, http.StatusNotFound, ""},
 		{"missing tag", gitx.ErrNoTag, OpTagDelete, mutationRequest{Name: "v1"}, http.StatusNotFound, ""},
 		{"tag exists", gitx.ErrTagExists, OpTagCreate, mutationRequest{Name: "v1"}, http.StatusConflict, "tag-exists"},

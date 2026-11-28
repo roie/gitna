@@ -293,6 +293,82 @@ function barrier() {
   return { promise, release }
 }
 
+test('Drop confirmation rejects a stash replaced at the selected position', async ({
+  page,
+  localApp,
+}) => {
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: localApp.repo, encoding: 'utf8' }).trim()
+  git('stash', 'push', '-qm', 'selected A')
+  const selectedOID = git('rev-parse', 'stash@{0}')
+  await page.goto(localApp.url)
+  await sourceMenu(page, 'Stashes…')
+  const dialog = page.getByRole('dialog', { name: 'Stashes', exact: true })
+  await dialog.getByRole('button', { name: 'Drop', exact: true }).click()
+  const confirmation = page.getByRole('alertdialog')
+  await expect(confirmation).toContainText('Drop stash@{0}?')
+
+  writeFileSync(join(localApp.repo, 'main.txt'), 'new B\n')
+  git('stash', 'push', '-qm', 'new B')
+  const before = git('stash', 'list', '--format=%gd:%H')
+  const responsePromise = page.waitForResponse('**/api/v1/operations?op=stash-drop')
+  await confirmation.getByRole('button', { name: 'Drop stash', exact: true }).click()
+  const response = await responsePromise
+  expect(response.request().postDataJSON()).toMatchObject({ ref: 'stash@{0}', oid: selectedOID })
+  expect(response.status()).toBe(409)
+  expect(await response.json()).toMatchObject({ code: 'stale-stash' })
+  expect(git('stash', 'list', '--format=%gd:%H')).toBe(before)
+  expect(git('status', '--porcelain')).toBe('')
+  await expect(confirmation).toHaveCount(0)
+
+  // A new selection and confirmation can drop A at its refreshed position.
+  await expect(dialog.getByRole('button', { name: 'Drop', exact: true })).toHaveCount(2)
+  await dialog.getByRole('button', { name: 'Drop', exact: true }).nth(1).click()
+  await expect(confirmation).toContainText('Drop stash@{1}?')
+  const retry = page.waitForResponse('**/api/v1/operations?op=stash-drop')
+  await confirmation.getByRole('button', { name: 'Drop stash', exact: true }).click()
+  expect((await retry).status()).toBe(200)
+  expect(git('stash', 'list', '--format=%gs')).toBe('On main: new B')
+})
+
+for (const action of ['Apply', 'Pop'] as const) {
+  test(`${action} keeps the selected stash identity when the list shifts before execution`, async ({
+    page,
+    localApp,
+  }) => {
+    const git = (...args: string[]) =>
+      execFileSync('git', args, { cwd: localApp.repo, encoding: 'utf8' }).trim()
+    git('restore', '.')
+    writeFileSync(join(localApp.repo, 'main.txt'), 'selected A\n')
+    git('stash', 'push', '-qm', 'selected A')
+    const selectedOID = git('rev-parse', 'stash@{0}')
+    await page.goto(localApp.url)
+    await sourceMenu(page, 'Stashes…')
+    const dialog = page.getByRole('dialog', { name: 'Stashes', exact: true })
+    const operationURL = `**/api/v1/operations?op=stash-${action.toLowerCase()}`
+    let before = ''
+    await page.route(operationURL, async (route) => {
+      writeFileSync(join(localApp.repo, 'main.txt'), 'new B\n')
+      git('stash', 'push', '-qm', 'new B')
+      before = git('stash', 'list', '--format=%gd:%H')
+      await route.continue()
+    })
+    const responsePromise = page.waitForResponse(operationURL)
+    await dialog.getByRole('button', { name: action, exact: true }).click()
+    const response = await responsePromise
+    expect(response.request().postDataJSON()).toMatchObject({ ref: 'stash@{0}', oid: selectedOID })
+    expect(response.status()).toBe(action === 'Apply' ? 200 : 409)
+    expect(git('stash', 'list', '--format=%gd:%H')).toBe(before)
+    expect(readFileSync(join(localApp.repo, 'main.txt'), 'utf8')).toBe(
+      action === 'Apply' ? 'selected A\n' : 'committed\n',
+    )
+    if (action === 'Pop') {
+      expect(git('status', '--porcelain')).toBe('')
+      await expect(dialog.getByRole('alert')).toContainText('refresh and select the stash again')
+    }
+  })
+}
+
 for (const kind of ['tag', 'stash'] as const) {
   test(`Nested ${kind} confirmation restores focus on Cancel, Escape and removal`, async ({
     page,

@@ -68,7 +68,7 @@ func TestStashPushListApplyPopDrop(t *testing.T) {
 		t.Fatalf("stash[0] = %+v", stashes[0])
 	}
 
-	if err := repo.StashApply(ctx, runner, stashes[0].Ref); err != nil {
+	if err := repo.StashApply(ctx, runner, stashes[0].Ref, stashes[0].OID); err != nil {
 		t.Fatalf("StashApply: %v", err)
 	}
 	if out := runGit(t, root, "status", "--porcelain"); !strings.Contains(out, "b.txt") {
@@ -79,7 +79,7 @@ func TestStashPushListApplyPopDrop(t *testing.T) {
 	}
 
 	runGit(t, root, "checkout", "-q", "--", ".")
-	if err := repo.StashPop(ctx, runner, "stash@{0}"); err != nil {
+	if err := repo.StashPop(ctx, runner, "stash@{0}", stashes[0].OID); err != nil {
 		t.Fatalf("StashPop: %v", err)
 	}
 	if stashes, err := repo.ListStashes(ctx, runner); err != nil || len(stashes) != 0 {
@@ -90,7 +90,7 @@ func TestStashPushListApplyPopDrop(t *testing.T) {
 	if err := repo.StashPush(ctx, runner, "", false); err != nil {
 		t.Fatalf("StashPush (no message): %v", err)
 	}
-	if err := repo.StashDrop(ctx, runner, "stash@{0}"); err != nil {
+	if err := repo.StashDrop(ctx, runner, "stash@{0}", strings.TrimSpace(runGit(t, root, "rev-parse", "stash@{0}"))); err != nil {
 		t.Fatalf("StashDrop: %v", err)
 	}
 	if stashes, err := repo.ListStashes(ctx, runner); err != nil || len(stashes) != 0 {
@@ -139,7 +139,7 @@ func TestStashApplyConflict(t *testing.T) {
 
 	repo := Repository{Root: root, GitDir: filepath.Join(root, ".git")}
 	runner := &ExecRunner{}
-	if err := repo.StashApply(context.Background(), runner, "stash@{0}"); !errors.Is(err, ErrStashConflict) {
+	if err := repo.StashApply(context.Background(), runner, "stash@{0}", strings.TrimSpace(runGit(t, root, "rev-parse", "stash@{0}"))); !errors.Is(err, ErrStashConflict) {
 		t.Fatalf("StashApply = %v, want ErrStashConflict", err)
 	}
 	snapshot, err := repo.Status(t.Context(), runner)
@@ -161,10 +161,10 @@ func TestStashOpsRejectMissingStashAndBadRef(t *testing.T) {
 	repo := Repository{Root: root, GitDir: filepath.Join(root, ".git")}
 	runner := &ExecRunner{}
 
-	if err := repo.StashDrop(context.Background(), runner, "stash@{0}"); !errors.Is(err, ErrNoStash) {
+	if err := repo.StashDrop(context.Background(), runner, "stash@{0}", strings.Repeat("a", 40)); !errors.Is(err, ErrNoStash) {
 		t.Fatalf("StashDrop(missing) = %v, want ErrNoStash", err)
 	}
-	if err := repo.StashApply(context.Background(), runner, ""); !errors.Is(err, protocol.ErrInvalidRef) {
+	if err := repo.StashApply(context.Background(), runner, "", strings.Repeat("a", 40)); !errors.Is(err, protocol.ErrInvalidRef) {
 		t.Fatalf("StashApply(empty ref) = %v, want ErrInvalidRef", err)
 	}
 }

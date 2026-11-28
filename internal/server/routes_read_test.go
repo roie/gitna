@@ -251,24 +251,24 @@ func (f *fakeRepo) StashPush(_ context.Context, message string, untracked bool) 
 	return f.opFail()
 }
 
-func (f *fakeRepo) StashApply(_ context.Context, ref string) error {
+func (f *fakeRepo) StashApply(_ context.Context, ref, oid string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.stashCalls = append(f.stashCalls, "apply:"+ref)
+	f.stashCalls = append(f.stashCalls, "apply:"+ref+":"+oid)
 	return f.opFail()
 }
 
-func (f *fakeRepo) StashPop(_ context.Context, ref string) error {
+func (f *fakeRepo) StashPop(_ context.Context, ref, oid string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.stashCalls = append(f.stashCalls, "pop:"+ref)
+	f.stashCalls = append(f.stashCalls, "pop:"+ref+":"+oid)
 	return f.opFail()
 }
 
-func (f *fakeRepo) StashDrop(_ context.Context, ref string) error {
+func (f *fakeRepo) StashDrop(_ context.Context, ref, oid string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.stashCalls = append(f.stashCalls, "drop:"+ref)
+	f.stashCalls = append(f.stashCalls, "drop:"+ref+":"+oid)
 	return f.opFail()
 }
 

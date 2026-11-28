@@ -1992,7 +1992,9 @@ describe('stash, tag, compare, and history operations', () => {
         throw new Error('not used')
       },
       async mutate(req) {
-        ops.push(`${req.op}:${req.message ?? ''}:${req.ref ?? ''}:${req.includeUntracked ?? false}`)
+        ops.push(
+          `${req.op}:${req.message ?? ''}:${req.ref ?? ''}:${req.oid ?? ''}:${req.includeUntracked ?? false}`,
+        )
       },
       async commit() {
         throw new Error('not used')
@@ -2014,15 +2016,15 @@ describe('stash, tag, compare, and history operations', () => {
     await admitAction(state)
 
     await state.stashPush('wip', true)
-    await state.stashApply('stash@{0}')
-    await state.stashPop('stash@{0}')
-    await state.stashDrop('stash@{0}')
+    await state.stashApply('stash@{0}', 'a')
+    await state.stashPop('stash@{0}', 'a')
+    await state.stashDrop('stash@{0}', 'a')
 
     expect(ops).toEqual([
-      'stash-push:wip::true',
-      'stash-apply::stash@{0}:false',
-      'stash-pop::stash@{0}:false',
-      'stash-drop::stash@{0}:false',
+      'stash-push:wip:::true',
+      'stash-apply::stash@{0}:a:false',
+      'stash-pop::stash@{0}:a:false',
+      'stash-drop::stash@{0}:a:false',
     ])
     await vi.waitFor(() => expect(state.stashes.length).toBe(1))
   })

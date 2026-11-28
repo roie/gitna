@@ -2499,16 +2499,16 @@ export class GitnaRepository {
     return this.operation({ op: 'stash-push', message, includeUntracked })
   }
 
-  stashApply(ref: string): Promise<void> {
-    return this.operation({ op: 'stash-apply', ref })
+  stashApply(ref: string, oid: string): Promise<void> {
+    return this.operation({ op: 'stash-apply', ref, oid })
   }
 
-  stashPop(ref: string): Promise<void> {
-    return this.operation({ op: 'stash-pop', ref })
+  stashPop(ref: string, oid: string): Promise<void> {
+    return this.operation({ op: 'stash-pop', ref, oid })
   }
 
-  stashDrop(ref: string): Promise<void> {
-    return this.operation({ op: 'stash-drop', ref })
+  stashDrop(ref: string, oid: string): Promise<void> {
+    return this.operation({ op: 'stash-drop', ref, oid })
   }
 
   createTag(name: string, start: string | undefined, message: string): Promise<void> {
