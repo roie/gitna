@@ -50,7 +50,7 @@ Folders backed by Git automatically gain source control, history, branches, stas
 
 - Start from Home, reopen recent folders, and switch folders without restarting Gitna
 - Explore huge ordinary folders through lazy directory loading and bounded watching
-- Edit files in tabs, including new untitled documents; unsaved drafts are backed up and recoverable after a restart
+- Edit files in tabs, including new untitled documents, which are backed up and recoverable after a restart
 - Search from the `Cmd/Ctrl+K` palette: files, `>` commands, `#` commits by message, author, or hash, and `:` line numbers; press `Cmd/Ctrl+Shift+F` for **Find in Files** with case, whole-word, regex, and include/exclude filters
 - Preview Markdown and SVG live as you edit, and PNG, JPEG, WebP, and GIF changes alongside text diffs
 - Preview PDFs and play supported audio and video with browser-native controls and a download fallback
