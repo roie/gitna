@@ -387,7 +387,10 @@ function Tab({
         role="tab"
         aria-selected={active}
         selected={active}
-        className={cn('relative pe-3', !active && 'text-muted-foreground hover:text-foreground')}
+        className={cn(
+          'relative pe-3',
+          active ? 'text-tab-foreground' : 'text-tab-inactive-foreground hover:text-tab-foreground',
+        )}
         icon={icon}
         label={label}
         status={

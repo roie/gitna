@@ -17,6 +17,9 @@
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  --color-editor-foreground: var(--editor-foreground);
+  --color-tab-foreground: var(--tab-foreground);
+  --color-tab-inactive-foreground: var(--tab-inactive-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -56,6 +59,9 @@
   --card-foreground: #0a0a0a;
   --popover: #ffffff;
   --popover-foreground: #0a0a0a;
+  --editor-foreground: #0a0a0a;
+  --tab-foreground: #0a0a0a;
+  --tab-inactive-foreground: #71717a;
   --primary: #0a0a0a;
   --primary-foreground: #ffffff;
   --secondary: #f4f4f5;
@@ -363,7 +369,7 @@
   @apply md:sticky md:top-22 md:max-h-[calc(100vh_-_112px)];
 }
 
-.markdown-preview { color: var(--foreground); }
+.markdown-preview { color: var(--editor-foreground); }
 .markdown-preview :where(img) { display: inline; max-width: 100%; height: auto; }
 .markdown-preview :where(.markdown-alert) { margin-block: 1.25em; border-left: 0.25rem solid var(--alert); padding: 0.5rem 1rem; }
 .markdown-preview .markdown-alert > :first-child { margin-top: 0; }

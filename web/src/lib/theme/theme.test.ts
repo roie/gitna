@@ -87,6 +87,39 @@ describe('root theme tokens', () => {
     expect(result['--ring']).toBe('#009fff')
   })
 
+  it('takes tab, editor, menu and selection text from their own theme keys', () => {
+    const result = tokens({
+      bg: '#141414',
+      fg: '#d4d4d4',
+      type: 'dark',
+      colors: {
+        'sideBar.background': '#141414',
+        'sideBar.foreground': '#8a8a8a',
+        'editor.foreground': '#d4d4d4',
+        'tab.activeForeground': '#e0e0e0',
+        'tab.inactiveForeground': '#636363',
+        'dropdown.foreground': '#cccccc',
+        'list.activeSelectionForeground': '#f0f0f0',
+      },
+    })
+    expect(result['--foreground']).toBe('#8a8a8a')
+    expect(result['--editor-foreground']).toBe('#d4d4d4')
+    expect(result['--tab-foreground']).toBe('#e0e0e0')
+    expect(result['--tab-inactive-foreground']).toBe('#636363')
+    expect(result['--popover-foreground']).toBe('#cccccc')
+    expect(result['--accent-foreground']).toBe('#f0f0f0')
+  })
+
+  it('keeps theme text readable when a key is unreadable on its surface', () => {
+    const result = tokens({
+      bg: '#141414',
+      fg: '#d4d4d4',
+      type: 'dark',
+      colors: { 'sideBar.background': '#141414', 'tab.activeForeground': '#161616' },
+    })
+    expect(result['--tab-foreground']).toBe(result['--editor-foreground'])
+  })
+
   it('falls back to the neutral palette for a theme without colors', () => {
     expect(tokens({})).toEqual(tokens({ bg: '#ffffff', fg: '#0a0a0a', type: 'light' }))
     expect(tokens({})['--background']).toBe('#ffffff')

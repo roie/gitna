@@ -24,6 +24,14 @@ export function tokens(theme: ThemeLike): Record<string, string> {
   const added = normalized['gitDecoration.addedResourceForeground'] || chrome.additionFg
   const highlight =
     raw['focusBorder'] || raw['textLink.foreground'] || raw['button.background'] || fg
+  const editorFg =
+    colorUtils.pickReadableForeground(normalized['editor.background'] || background, [
+      raw['editor.foreground'],
+      fg,
+    ]) ?? fg
+  const readable = (surface: string | undefined, ...keys: string[]) =>
+    colorUtils.pickReadableForeground(surface, [...keys.map((key) => raw[key]), editorFg]) ??
+    editorFg
   const modified =
     normalized['gitDecoration.modifiedResourceForeground'] || (dark ? '#fbbf24' : '#b45309')
 
@@ -33,8 +41,11 @@ export function tokens(theme: ThemeLike): Record<string, string> {
     '--gitna-sidebar-bg': background,
     '--foreground': fg,
     '--card-foreground': fg,
-    '--popover-foreground': fg,
-    '--accent-foreground': fg,
+    '--popover-foreground': readable(chrome.surface, 'menu.foreground', 'dropdown.foreground'),
+    '--accent-foreground': readable(background, 'list.activeSelectionForeground'),
+    '--editor-foreground': editorFg,
+    '--tab-foreground': readable(background, 'tab.activeForeground'),
+    '--tab-inactive-foreground': raw['tab.inactiveForeground'] || chrome.mutedFg,
     '--secondary-foreground': fg,
     '--sidebar-foreground': fg,
     '--muted-foreground': chrome.mutedFg,
