@@ -9,8 +9,10 @@ import (
 	pathpkg "path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"unicode"
 	"unicode/utf8"
 
@@ -83,13 +85,17 @@ func (a *repoAdapter) searchContent(ctx context.Context, query string, caseSensi
 		if err != nil {
 			return nil, nil
 		}
-		file, err := root.Open(local)
+		flags := os.O_RDONLY
+		if runtime.GOOS != "windows" {
+			flags |= syscall.O_NONBLOCK
+		}
+		file, err := root.OpenFile(local, flags, 0)
 		if err != nil {
 			return nil, nil
 		}
 		defer file.Close()
 		info, err := file.Stat()
-		if err != nil || info.IsDir() {
+		if err != nil || !info.Mode().IsRegular() {
 			return nil, nil
 		}
 		reader.Reset(file)
