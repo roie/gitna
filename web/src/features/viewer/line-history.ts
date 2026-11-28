@@ -1,15 +1,5 @@
 import type { FileBlame, LineHistory } from '../../lib/types'
 
-const lineHistoryDate = new Intl.DateTimeFormat(undefined, {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-})
-
-export function formatLineHistoryDate(value: string): string | null {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? null : lineHistoryDate.format(date)
-}
-
 export function lineHistoryFromBlame(blame: FileBlame, line: number): LineHistory {
   let low = 0
   let high = blame.ranges.length - 1

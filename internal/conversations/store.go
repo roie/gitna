@@ -1203,11 +1203,6 @@ func (s *Store) recipients(actor Participant, to []string) ([]string, error) {
 	return out, nil
 }
 
-func (s *Store) isAgent(id string) bool {
-	_, ok := s.participants[id]
-	return ok && !s.left[id]
-}
-
 // agents returns the joined agents that have not left, in join order.
 func (s *Store) agents() []Participant {
 	var out []Participant
