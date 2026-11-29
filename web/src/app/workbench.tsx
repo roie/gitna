@@ -893,7 +893,9 @@ export function Workbench({
       viewer.scrollTo({ type: 'line', id: path, lineNumber: clampedLine, align: 'center' })
       // SAFETY: Editable file items expose Pierre's Editor through the narrower DiffsEditor interface.
       const editor = viewer.getEditor(path) as unknown as
-        | { focus(options: { lineNumber: number; character: number; preventScroll: boolean }): void }
+        | {
+            focus(options: { lineNumber: number; character: number; preventScroll: boolean }): void
+          }
         | undefined
       if (editor == null) return false
       editor.focus({ lineNumber: clampedLine, character: column, preventScroll: true })
@@ -1309,9 +1311,7 @@ export function Workbench({
   )
   const baselineLoadsRef = useRef(new Map<string, Promise<void>>())
   const diffDraftsRef = useRef(new Map<string, FileContents | undefined>())
-  const diffBaselinesRef = useRef(
-    new Map<string, { diff: FileDiffMetadata; file: WorktreeFile }>(),
-  )
+  const diffBaselinesRef = useRef(new Map<string, { diff: FileDiffMetadata; file: WorktreeFile }>())
   const handleDiffEdit = useCallback(
     (path: string, file: FileContents, diff: FileDiffMetadata) => {
       const reviewedContents = diff.additionLines.join('')

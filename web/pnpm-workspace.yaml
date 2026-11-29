@@ -1,22 +1,16 @@
 allowBuilds:
   '@tailwindcss/oxide': true
-minimumReleaseAgeExclude:
-  - '@vitejs/plugin-react@6.1.0'
-  - '@pierre/diffs@1.7.1'
-  - '@pierre/highlights@0.5.2'
-  - '@pierre/patches@0.0.1'
-  - '@pierre/words@0.2.2'
 overrides:
   vite@*: 'catalog:'
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@1.1.0
-  vite-plus: 1.1.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vite-plus: 1.8.0
 peerDependencyRules:
   allowAny:
     - vite
   allowedVersions:
     vite: '*'
 patchedDependencies:
-  '@pierre/diffs@1.7.1': patches/@pierre__diffs@1.7.1.patch
+  '@pierre/diffs@1.7.2': patches/@pierre__diffs@1.7.2.patch
   '@pierre/trees@1.0.0': patches/@pierre__trees@1.0.0.patch
-  '@radix-ui/react-dismissable-layer@1.1.20': patches/@radix-ui__react-dismissable-layer@1.1.20.patch
+  '@radix-ui/react-dismissable-layer@1.2.1': patches/@radix-ui__react-dismissable-layer@1.2.1.patch

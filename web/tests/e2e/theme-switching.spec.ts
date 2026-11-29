@@ -57,7 +57,10 @@ test('tab and graph actions reveal a filled overlay on hover in light mode', asy
 })
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`theme picker controls show hover feedback in ${colorScheme} mode`, async ({ page, app }) => {
+  test(`theme picker controls show hover feedback in ${colorScheme} mode`, async ({
+    page,
+    app,
+  }) => {
     await page.emulateMedia({ colorScheme })
     await page.goto(app.url)
     await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme)
@@ -84,7 +87,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
   })
 }
 
-test('the open editor and repository tree follow a dark to light theme round trip', async ({ page, app }) => {
+test('the open editor and repository tree follow a dark to light theme round trip', async ({
+  page,
+  app,
+}) => {
   writeFileSync(join(app.repo, 'theme.ts'), 'export const answer = 42\n')
   await page.goto(app.url)
 

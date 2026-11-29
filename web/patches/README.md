@@ -14,9 +14,9 @@ pnpm patch-commit <dir>
 
 | Package                             | Version | License    |
 | ----------------------------------- | ------- | ---------- |
-| `@pierre/diffs`                     | 1.7.1   | Apache-2.0 |
+| `@pierre/diffs`                     | 1.7.2   | Apache-2.0 |
 | `@pierre/trees`                     | 1.0.0   | Apache-2.0 |
-| `@radix-ui/react-dismissable-layer` | 1.1.20  | MIT        |
+| `@radix-ui/react-dismissable-layer` | 1.2.1   | MIT        |
 
 ## @pierre/diffs
 

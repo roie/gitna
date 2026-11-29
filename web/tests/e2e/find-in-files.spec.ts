@@ -84,7 +84,9 @@ test('Find in Files keeps its query, focuses on shortcut, and opens matching lin
 
 test('Find in Files centers the clicked match in the editor', async ({ page, app }) => {
   const query = 'unique_position_probe'
-  const lines = Array.from({ length: 240 }, (_, i) => (i === 119 ? query : `ordinary line ${i + 1}`))
+  const lines = Array.from({ length: 240 }, (_, i) =>
+    i === 119 ? query : `ordinary line ${i + 1}`,
+  )
   writeFileSync(join(app.repo, 'position.txt'), `${lines.join('\n')}\n`)
 
   await page.goto(app.url)
@@ -220,14 +222,17 @@ test('search uses file-type icons and highlights every editor match without chan
   await expect(input).toBeFocused()
   await expect.poll(highlightedText).toEqual(['needle', 'needle', 'needle'])
   const expectPierreHighlightColors = async () => {
-    const colors = await page.locator('diffs-container [data-line]').first().evaluate((row) =>
-      ['gitna-search', 'gitna-search-active', 'diffs-search-match', 'diffs-search-current'].map(
-        (name) => {
-          const style = getComputedStyle(row, `::highlight(${name})`)
-          return { background: style.backgroundColor, foreground: style.color }
-        },
-      ),
-    )
+    const colors = await page
+      .locator('diffs-container [data-line]')
+      .first()
+      .evaluate((row) =>
+        ['gitna-search', 'gitna-search-active', 'diffs-search-match', 'diffs-search-current'].map(
+          (name) => {
+            const style = getComputedStyle(row, `::highlight(${name})`)
+            return { background: style.backgroundColor, foreground: style.color }
+          },
+        ),
+      )
     const [match, current, pierreMatch, pierreCurrent] = colors
     expect(pierreMatch.background).not.toBe(pierreCurrent.background)
     expect(match).toEqual(pierreMatch)

@@ -794,7 +794,9 @@ test('Find in Files after reload centers delayed feedback in the sidebar', async
     const pane = (await sidebar.boundingBox())!
     const indicator = (await status.boundingBox())!
     expect(Math.abs(indicator.x + indicator.width / 2 - (pane.x + pane.width / 2))).toBeLessThan(1)
-    expect(Math.abs(indicator.y + indicator.height / 2 - (pane.y + pane.height / 2))).toBeLessThan(1)
+    expect(Math.abs(indicator.y + indicator.height / 2 - (pane.y + pane.height / 2))).toBeLessThan(
+      1,
+    )
     await route.continue()
     pending.release()
     await page.clock.resume()

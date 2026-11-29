@@ -1,5 +1,5 @@
 diff --git a/dist/components/CodeView.d.ts b/dist/components/CodeView.d.ts
-index ef2ef9ae2d522dbc8b88409c3428f12d8ea22388..b01757f108f9cede81857f69134d0b22fde69211 100644
+index aa497b5c9a0cb33509c8c068d9505daa782b29cc..b93aad192eb134d384c6752d528502852f863d60 100644
 --- a/dist/components/CodeView.d.ts
 +++ b/dist/components/CodeView.d.ts
 @@ -135,6 +135,7 @@ interface CodeViewLineSelection {
@@ -20,10 +20,10 @@ index ef2ef9ae2d522dbc8b88409c3428f12d8ea22388..b01757f108f9cede81857f69134d0b22
    onSelectedLinesChange?(selection: CodeViewLineSelection | null): void;
    layout?: CodeViewLayout;
 diff --git a/dist/components/CodeView.js b/dist/components/CodeView.js
-index 3bc347ddb32a2887487e37a4ef15a4faf0f8f60d..8a46773de441b2391d4fcfeff20b24924288abf9 100644
+index d97a3624abaf2f2ed8a0ab60a5874764d6cca5c4..a8f9f643cf12452ca1453a4d1e5b166856d102ac 100644
 --- a/dist/components/CodeView.js
 +++ b/dist/components/CodeView.js
-@@ -449,9 +449,6 @@ var CodeView = class CodeView {
+@@ -450,9 +450,6 @@ var CodeView = class CodeView {
  		this.focusedEditor = void 0;
  		this.attachedEditors.clear();
  		this.selectedLines = null;
@@ -33,7 +33,7 @@ index 3bc347ddb32a2887487e37a4ef15a4faf0f8f60d..8a46773de441b2391d4fcfeff20b2492
  		let failed = false;
  		let failure;
  		for (const record of teardownSessions) try {
-@@ -470,6 +467,9 @@ var CodeView = class CodeView {
+@@ -471,6 +468,9 @@ var CodeView = class CodeView {
  				failure = error;
  			}
  		}
@@ -43,7 +43,7 @@ index 3bc347ddb32a2887487e37a4ef15a4faf0f8f60d..8a46773de441b2391d4fcfeff20b2492
  		this.layoutDirtyIndex = void 0;
  		this.pendingLayoutReset = void 0;
  		this.stickyContainer.textContent = "";
-@@ -1313,6 +1313,7 @@ var CodeView = class CodeView {
+@@ -1309,6 +1309,7 @@ var CodeView = class CodeView {
  			if (state == null) return;
  			return (event) => this.completeFileItemEdit(state, event);
  		});
@@ -51,7 +51,7 @@ index 3bc347ddb32a2887487e37a4ef15a4faf0f8f60d..8a46773de441b2391d4fcfeff20b2492
  		for (const key of CODE_VIEW_SHARED_CALLBACK_KEYS) this.defineItemSharedCallback(prototype, "file", key);
  		for (const key of CODE_VIEW_SELECTION_CALLBACK_KEYS) this.defineItemSelectionCallback(prototype, "file", key);
  		return prototype;
-@@ -1333,6 +1334,7 @@ var CodeView = class CodeView {
+@@ -1329,6 +1330,7 @@ var CodeView = class CodeView {
  			if (state == null) return;
  			return (event) => this.completeDiffItemEdit(state, event);
  		});
@@ -59,7 +59,7 @@ index 3bc347ddb32a2887487e37a4ef15a4faf0f8f60d..8a46773de441b2391d4fcfeff20b2492
  		for (const key of CODE_VIEW_SHARED_CALLBACK_KEYS) this.defineItemSharedCallback(prototype, "diff", key);
  		for (const key of CODE_VIEW_SELECTION_CALLBACK_KEYS) this.defineItemSelectionCallback(prototype, "diff", key);
  		return prototype;
-@@ -1876,6 +1878,7 @@ var CodeView = class CodeView {
+@@ -1873,6 +1875,7 @@ var CodeView = class CodeView {
  		this.renderState.lastIndex = lastRenderedIndex;
  		this.search.flushPendingTheme();
  		this.flushSlotCoordinator();
@@ -67,7 +67,7 @@ index 3bc347ddb32a2887487e37a4ef15a4faf0f8f60d..8a46773de441b2391d4fcfeff20b2492
  		this.flushManagers(updatedItems);
  		const { measurementsPending } = this.renderState;
  		if (hostsChanged || measurementsPending) this.measureMountedHosts();
-@@ -2409,9 +2412,9 @@ function syncRenderedItemOrder(container, element, prevElement) {
+@@ -2406,9 +2409,9 @@ function syncRenderedItemOrder(container, element, prevElement) {
  function hasAnnotations(renderedItem) {
  	return (renderedItem.item.annotations?.length ?? 0) > 0 || getCodeViewItemRenderData(renderedItem).lineAnnotations.length > 0;
  }
@@ -80,7 +80,7 @@ index 3bc347ddb32a2887487e37a4ef15a4faf0f8f60d..8a46773de441b2391d4fcfeff20b2492
  	const slotSnapshot = [];
  	for (const renderedItem of renderedItems) if (hasAnnotations(renderedItem)) slotSnapshot.push(renderedItem);
 diff --git a/dist/components/File.js b/dist/components/File.js
-index 5a8100fb1cbe60882bb301feb1c748391ec12134..7c821a89b3fa6f9de0a21f79ef6f37a7e0c43b5f 100644
+index e715452aa752ce40908c753f23b07b27cab4dfac..f43ead33ffd7495f83f091fb82f93f862e3a3201 100644
 --- a/dist/components/File.js
 +++ b/dist/components/File.js
 @@ -75,6 +75,8 @@ var File = class {
@@ -100,7 +100,7 @@ index 5a8100fb1cbe60882bb301feb1c748391ec12134..7c821a89b3fa6f9de0a21f79ef6f37a7
  			this.clearAuxiliaryNodes();
  			try {
  				const collapsedResult = this.fileRenderer.renderCollapsed(workingFile);
-@@ -773,6 +776,7 @@ var File = class {
+@@ -770,6 +773,7 @@ var File = class {
  			this.applyThemeState(fileContainer, fileResult.themeStyles, themeType, fileResult.baseThemeType);
  			if (fileResult.headerAST != null) this.applyHeaderToDOM(fileResult.headerAST, fileContainer, fileResult.file);
  			this.applyRowsToDOM(fileResult, pre);
@@ -108,7 +108,7 @@ index 5a8100fb1cbe60882bb301feb1c748391ec12134..7c821a89b3fa6f9de0a21f79ef6f37a7
  			this.applyBuffers(pre, nextRenderRange);
  			this.injectUnsafeCSS();
  			this.adoptRenderData(fileResult.file);
-@@ -804,6 +808,44 @@ var File = class {
+@@ -801,6 +805,44 @@ var File = class {
  		this.mounted = true;
  		onPostRender?.(fileContainer, this, phase);
  	}
@@ -153,7 +153,7 @@ index 5a8100fb1cbe60882bb301feb1c748391ec12134..7c821a89b3fa6f9de0a21f79ef6f37a7
  	removeRenderedCode() {
  		this.resizeManager.cleanUp();
  		this.interactionManager.cleanUp();
-@@ -844,7 +886,7 @@ var File = class {
+@@ -841,7 +883,7 @@ var File = class {
  	}
  	async primeHighlightCache(file = this.getInputFile()) {
  		const { workerManager } = this;
@@ -162,7 +162,7 @@ index 5a8100fb1cbe60882bb301feb1c748391ec12134..7c821a89b3fa6f9de0a21f79ef6f37a7
  		const tokenizeMaxLength = this.options.tokenizeMaxLength ?? 1e5;
  		if (this.fileRenderer.getLineCount(file) > tokenizeMaxLength) return;
  		await workerManager.primeFileHighlightCache(file).catch((error) => {
-@@ -1031,6 +1073,13 @@ var File = class {
+@@ -1028,6 +1070,13 @@ var File = class {
  			columns.gutter.style.setProperty("grid-row", `span ${rowCount}`);
  			columns.content.style.setProperty("grid-row", `span ${rowCount}`);
  		}
@@ -176,7 +176,7 @@ index 5a8100fb1cbe60882bb301feb1c748391ec12134..7c821a89b3fa6f9de0a21f79ef6f37a7
  		let reconciler = this.columnReconcilers.get(code);
  		if (reconciler == null) {
  			reconciler = new ColumnReconciler(columns.gutter, columns.content);
-@@ -1043,6 +1092,7 @@ var File = class {
+@@ -1040,6 +1089,7 @@ var File = class {
  			this.interactionManager.setSelectionDirty();
  			this.managersDirty = true;
  		} else this.recordRowsWritten(reconciler.reconcile(specs, patched));
@@ -185,7 +185,7 @@ index 5a8100fb1cbe60882bb301feb1c748391ec12134..7c821a89b3fa6f9de0a21f79ef6f37a7
  	canAdoptEditorRows() {
  		const { code, columnReconcilers, fileRenderer } = this;
 diff --git a/dist/components/FileDiff.js b/dist/components/FileDiff.js
-index e846b4e077b36a49039bd229a0e96fe07677835f..8b2c9167f052208f3c3cb668f884815fe5072172 100644
+index 7091e8a5606046d790cdb172df4b6981dc23634e..d8b54e93a7578109717cb5db3e1ce915a3de246d 100644
 --- a/dist/components/FileDiff.js
 +++ b/dist/components/FileDiff.js
 @@ -89,6 +89,8 @@ var FileDiff = class {
@@ -205,7 +205,7 @@ index e846b4e077b36a49039bd229a0e96fe07677835f..8b2c9167f052208f3c3cb668f884815f
  			this.clearAuxiliaryNodes();
  			try {
  				const collapsedResult = this.hunksRenderer.renderCollapsed(workingDiff);
-@@ -741,6 +744,7 @@ var FileDiff = class {
+@@ -738,6 +741,7 @@ var FileDiff = class {
  			}
  			this.renderSeparators(hunksResult.hunkData);
  			this.adoptRenderData(hunksResult.fileDiff);
@@ -213,7 +213,7 @@ index e846b4e077b36a49039bd229a0e96fe07677835f..8b2c9167f052208f3c3cb668f884815f
  			this.applyBuffers(pre, nextRenderRange);
  			this.injectUnsafeCSS();
  			this.renderAnnotations();
-@@ -1120,6 +1124,44 @@ var FileDiff = class {
+@@ -1117,6 +1121,44 @@ var FileDiff = class {
  	handleEditSessionRender = () => {
  		this.rerender();
  	};
@@ -258,7 +258,7 @@ index e846b4e077b36a49039bd229a0e96fe07677835f..8b2c9167f052208f3c3cb668f884815f
  	removeRenderedCode() {
  		this.resizeManager.cleanUp();
  		this.scrollSyncManager.cleanUp();
-@@ -1511,6 +1553,13 @@ var FileDiff = class {
+@@ -1508,6 +1550,13 @@ var FileDiff = class {
  			columns.gutter.style.setProperty("grid-row", `span ${rowCount}`);
  			columns.content.style.setProperty("grid-row", `span ${rowCount}`);
  		}
@@ -272,7 +272,7 @@ index e846b4e077b36a49039bd229a0e96fe07677835f..8b2c9167f052208f3c3cb668f884815f
  		let reconciler = this.columnReconcilers.get(code);
  		if (reconciler == null) {
  			reconciler = new ColumnReconciler(columns.gutter, columns.content);
-@@ -1523,6 +1572,7 @@ var FileDiff = class {
+@@ -1520,6 +1569,7 @@ var FileDiff = class {
  			this.interactionManager.setSelectionDirty();
  			this.managersDirty = true;
  		} else this.recordRowsWritten(reconciler.reconcile(specs, patched));
@@ -462,10 +462,10 @@ index 545a3446a17190214924f5fc445c51bb1a24db52..628995a5ab9e0065076331ff28ed1063
  		element,
  		reset
 diff --git a/dist/editor/editor.js b/dist/editor/editor.js
-index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a68eff7107 100644
+index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8a30b3091 100644
 --- a/dist/editor/editor.js
 +++ b/dist/editor/editor.js
-@@ -29,6 +29,7 @@ import { findBracketMatchRanges } from "./matchBrackets.js";
+@@ -30,6 +30,7 @@ import { findBracketMatchRanges } from "./matchBrackets.js";
  import { SelectionActionWidget } from "./selectionAction.js";
  import { Metrics, getExpandedAsciiTextColumns, getUnicodeMeasurementOffsets, snapTextOffsetToUnicodeBoundary } from "./textMeasure.js";
  import { EditorTokenizer } from "./tokenizer.js";
@@ -473,7 +473,7 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  //#region src/editor/editor.ts
  function createFullDocumentChange(previousText, text) {
  	const previousContents = normalizeLineBreaks(previousText);
-@@ -83,6 +84,7 @@ var Editor = class {
+@@ -84,6 +85,7 @@ var Editor = class {
  	#gutterWidthCache;
  	#contentWidthCache;
  	#lineYCache = /* @__PURE__ */ new Map();
@@ -481,7 +481,7 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  	#wrapLineOffsetsCache = /* @__PURE__ */ new Map();
  	#lastAccessedCharX;
  	#globalStyleElement;
-@@ -732,6 +734,84 @@ var Editor = class {
+@@ -729,6 +731,84 @@ var Editor = class {
  	__assertOutsideChangeCallback(caller) {
  		if (this.#inChangeCallback) throw new Error(`${caller}: not allowed inside onChange or onEditChange; the editor owns the document, so observe the change and call back after the callback returns`);
  	}
@@ -566,7 +566,7 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  	/** @internal */
  	__syncRenderView(props) {
  		const { highlighter, fileContainer, columns, renderRange, domCurrent } = props;
-@@ -930,6 +1010,7 @@ var Editor = class {
+@@ -927,6 +1007,7 @@ var Editor = class {
  		});
  	}
  	#resetCache() {
@@ -574,7 +574,7 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  		this.#lineYCache.clear();
  		this.#lastAccessedCharX = void 0;
  	}
-@@ -1058,6 +1139,7 @@ var Editor = class {
+@@ -1055,6 +1136,7 @@ var Editor = class {
  			addEventListener(document, "selectionchange", () => {
  				const shadowRoot = this.#fileContainer?.shadowRoot;
  				if (shadowRoot == null || !this.#canReadNativeSelection()) return;
@@ -582,7 +582,7 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  				if (this.#selections !== void 0 && this.#selections.length > 1 && !this.#isContentMouseDown) return;
  				const composedRange = getComposedSelectionRange(shadowRoot);
  				if (composedRange === void 0 || !this.#rangeBelongsToEditor(composedRange)) return;
-@@ -1116,6 +1198,10 @@ var Editor = class {
+@@ -1113,6 +1195,10 @@ var Editor = class {
  	#preserveEditorSelectionsForGutterGesture() {
  		this.#suppressNativeSelectionSync = this.#selections !== void 0;
  	}
@@ -593,7 +593,7 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  	#canReadNativeSelection() {
  		return !this.#isComposing && this.#focusRequest == null && !this.#isPointerOverAnnotation && !this.#suppressNativeSelectionSync && this.#contentHasFocus;
  	}
-@@ -1128,6 +1214,15 @@ var Editor = class {
+@@ -1125,6 +1211,15 @@ var Editor = class {
  		};
  		this.#editorEventDisposes?.forEach((dispose) => dispose());
  		this.#editorEventDisposes = [
@@ -609,7 +609,7 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  			addEventListener(contentEl, "focus", () => {
  				this.#contentHasFocus = true;
  				onFocus?.();
-@@ -1161,6 +1256,31 @@ var Editor = class {
+@@ -1158,6 +1253,31 @@ var Editor = class {
  					selectEventDisposes.push(...annotationDisposes);
  				}
  				this.#isContentMouseDown = true;
@@ -641,7 +641,7 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  				const isAltColumnDrag = e.button === 0 && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
  				this.#selectionStart = void 0;
  				if (isAltColumnDrag) {
-@@ -1195,7 +1315,7 @@ var Editor = class {
+@@ -1192,7 +1312,7 @@ var Editor = class {
  					}
  					this.#shiftKeyPressed = true;
  				}
@@ -650,7 +650,7 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  			addEventListener(contentEl, "keydown", (e) => {
  				if (!targetIsContentElement(e)) return;
  				this.#canMountSelectionAction = true;
-@@ -1863,6 +1983,7 @@ var Editor = class {
+@@ -1851,6 +1971,7 @@ var Editor = class {
  		if (!gutterWidthChanged && !contentWidthChanged) return;
  		this.#lastAccessedCharX = void 0;
  		this.#metrics.clearTextWidthCache();
@@ -658,15 +658,15 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  		if (contentWidthChanged) {
  			this.#wrapLineOffsetsCache.clear();
  			if (this.#isWrap || lineAnnotations > 0) this.#lineYCache.clear();
-@@ -2075,6 +2196,7 @@ var Editor = class {
+@@ -2071,6 +2192,7 @@ var Editor = class {
  		const winSelection = window.getSelection();
- 		if (winSelection === null) return;
+ 		if (winSelection === null) return false;
  		let { start, end, direction } = selection;
 +		if (this.#longLines.has(start.line) || this.#longLines.has(end.line)) return;
  		if (comparePosition(start, end) > 0) [start, end] = [end, start];
  		const startLineElement = this.#getLineElement(start.line);
  		const endLineElement = this.#getLineElement(end.line);
-@@ -2790,6 +2912,7 @@ var Editor = class {
+@@ -2785,6 +2907,7 @@ var Editor = class {
  		prediction.rendered = true;
  	}
  	#updateSelections(selections) {
@@ -674,7 +674,7 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  		this.__postponeBgTokenizeToNextFrame();
  		const previousSelections = this.#selections;
  		let selectionsChanged = previousSelections?.length !== selections.length;
-@@ -2923,7 +3046,7 @@ var Editor = class {
+@@ -2919,7 +3042,7 @@ var Editor = class {
  			if (this.#isWrap) {
  				const contentWidth = this.#getContentWidth();
  				const lineText = this.#editSession?.document.getLineText(line);
@@ -683,7 +683,7 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  					this.#renderWrappedSelection(renderCtx, line, lineText, startChar, endChar, isLastLine, type, extraDataset, connectedCaret);
  					continue;
  				}
-@@ -2943,10 +3066,39 @@ var Editor = class {
+@@ -2939,10 +3062,39 @@ var Editor = class {
  		}
  	}
  	#renderWrappedSelection(renderCtx, line, lineText, startChar, endChar, isLastLine, type, extraDataset, connectedCaret) {
@@ -724,7 +724,7 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  			const segmentStart = wrapOffsets[wrapLine];
  			const segmentEnd = wrapOffsets[wrapLine + 1];
  			const wrapStartChar = Math.max(startChar, segmentStart);
-@@ -2963,6 +3115,65 @@ var Editor = class {
+@@ -2959,6 +3111,65 @@ var Editor = class {
  			});
  		}
  	}
@@ -790,7 +790,7 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  	#segmentTextWidth(lineText, segmentStart, character) {
  		if (character <= segmentStart) return 0;
  		const segmentText = lineText.slice(segmentStart, character);
-@@ -3318,7 +3529,7 @@ var Editor = class {
+@@ -3314,7 +3525,7 @@ var Editor = class {
  			this.#revealLineIfCollapsed(position.line);
  			this.#scrollingToLine = void 0;
  			this.#scrollingToLineFixed = false;
@@ -799,7 +799,7 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  				centerSearchNavigation = true;
  				this.#scrollToLine(position.line, position.character, true);
  			}
-@@ -3669,7 +3880,11 @@ var Editor = class {
+@@ -3665,7 +3876,11 @@ var Editor = class {
  		if (cachedY !== void 0) return cachedY;
  		const lineElement = this.#getLineElement(line);
  		if (lineElement === void 0) return -1;
@@ -812,7 +812,7 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  		y += this.#activeContentOffset?.top ?? 0;
  		this.#lineYCache.set(line, y);
  		return y;
-@@ -3679,7 +3894,19 @@ var Editor = class {
+@@ -3675,7 +3890,19 @@ var Editor = class {
  		const lineText = this.#editSession?.document?.getLineText(line);
  		const offsetLeft = this.#getGutterWidth() + this.#metrics.ch;
  		if (lineText === void 0 || lineText.length === 0 || char <= 0) return [offsetLeft + (this.#activeContentOffset?.left ?? 0), 0];
@@ -832,7 +832,7 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  		const textBeforeCharacter = lineText.slice(0, boundedCharacter);
  		const asciiColumns = getExpandedAsciiTextColumns(textBeforeCharacter, this.#metrics.tabSize);
  		let left = 0;
-@@ -3688,7 +3915,7 @@ var Editor = class {
+@@ -3684,7 +3911,7 @@ var Editor = class {
  		else left = offsetLeft + this.#metrics.measureTextWidth(textBeforeCharacter);
  		if (this.#isWrap) {
  			const contentWidth = this.#getContentWidth();
@@ -841,7 +841,7 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  				const wrapOffsets = this.#wrapLineText(line);
  				if (wrapOffsets == null) return [left + (this.#activeContentOffset?.left ?? 0), 0];
  				for (let w = 0; w + 1 < wrapOffsets.length; w++) {
-@@ -3718,7 +3945,114 @@ var Editor = class {
+@@ -3714,7 +3941,114 @@ var Editor = class {
  		];
  		return [left, wrapLine];
  	}
@@ -956,7 +956,7 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  		const cachedOffsets = this.#wrapLineOffsetsCache.get(line);
  		if (cachedOffsets !== void 0) return cachedOffsets;
  		if (this.#wrapLineOffsetsCache.size >= MAX_WRAP_OFFSETS_CACHE_LINES) this.#wrapLineOffsetsCache.clear();
-@@ -3730,6 +4064,16 @@ var Editor = class {
+@@ -3726,6 +4060,16 @@ var Editor = class {
  		}
  		const contentElement = this.#contentElement;
  		if (contentElement == null || !contentElement.isConnected) return;
@@ -973,7 +973,7 @@ index 3173d0a469182a296f77bd310a539acd93644709..a483f478599cec1a248960eb694ea8a6
  		const div = h("div", {
  			style: {
  				position: "absolute",
-@@ -3753,6 +4097,13 @@ var Editor = class {
+@@ -3749,6 +4093,13 @@ var Editor = class {
  		try {
  			const divRect = div.getBoundingClientRect();
  			if (divRect.width === 0) return;
@@ -1643,10 +1643,10 @@ index e0aa48d1217e111fa6573a2932fed9f85e8e5219..1eb06d699915b6e794a990d6dd9d2a6a
  //#endregion
  export { CodeView };
 diff --git a/dist/renderers/FileRenderer.js b/dist/renderers/FileRenderer.js
-index daaab88210532aea9b81538b39d819bcc03d859e..89aae97f36b6fd216fc4e292c0f1a022385c94bc 100644
+index a996ebadabb75b77090034bda68851ace965cf0f..89441201dcf5da31186c8c1d0508ccbb207fa2e4 100644
 --- a/dist/renderers/FileRenderer.js
 +++ b/dist/renderers/FileRenderer.js
-@@ -101,7 +101,8 @@ var FileRenderer = class {
+@@ -102,7 +102,8 @@ var FileRenderer = class {
  	* `retained` is a document the editor kept from an earlier session.
  	*/
  	startEditSession(file, retained) {
@@ -1656,7 +1656,7 @@ index daaab88210532aea9b81538b39d819bcc03d859e..89aae97f36b6fd216fc4e292c0f1a022
  		const { rowSource, model: previous } = this;
  		const renderCache = this.promoteReadyResult(file) ?? this.renderCache;
  		this.editSessionActive = true;
-@@ -417,7 +418,8 @@ var FileRenderer = class {
+@@ -424,7 +425,8 @@ var FileRenderer = class {
  		const cacheFile = newContent ? file : this.renderCache.file;
  		const model = this.modelFor(cacheFile);
  		const hasContent = file.contents.length > 0;
@@ -1666,7 +1666,7 @@ index daaab88210532aea9b81538b39d819bcc03d859e..89aae97f36b6fd216fc4e292c0f1a022
  		const canRenderFile = this.canRenderFile(file, options, forcePlainText);
  		const newRenderRange = !areRenderRangesEqual(this.renderCache.renderRange, renderRange);
  		const workerManager = this.getHighlightWorkerManager(file);
-@@ -448,15 +450,16 @@ var FileRenderer = class {
+@@ -456,15 +458,16 @@ var FileRenderer = class {
  			const hasLangs = highlighter != null && areLanguagesAttached(this.computedLang, highlighter);
  			const canHighlight = !forcePlainText && hasLangs;
  			const lazyLineAST = Number.isFinite(renderRange.totalLines);
@@ -1688,7 +1688,7 @@ index daaab88210532aea9b81538b39d819bcc03d859e..89aae97f36b6fd216fc4e292c0f1a022
  				};
  				if (canHighlight) this.cacheHighlightResult(file, {
  					result,
-@@ -495,12 +498,15 @@ var FileRenderer = class {
+@@ -509,12 +512,15 @@ var FileRenderer = class {
  		if (highlighter == null || !hasThemes || !hasLangs) highlighter = await this.initializeHighlighter();
  		return this.renderFileWithHighlighter(file, highlighter, forcePlainText, lazyLineAST);
  	}
@@ -1706,7 +1706,7 @@ index daaab88210532aea9b81538b39d819bcc03d859e..89aae97f36b6fd216fc4e292c0f1a022
  			}),
  			options
  		};
-@@ -511,14 +517,24 @@ var FileRenderer = class {
+@@ -525,14 +531,24 @@ var FileRenderer = class {
  			texts: model.lines.slice()
  		} : void 0;
  	}

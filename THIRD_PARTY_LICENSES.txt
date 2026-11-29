@@ -103,7 +103,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ================================================================================
-github.com/caelis-labs/acp-go-sdk@v1.7.0
+github.com/caelis-labs/acp-go-sdk@v1.9.1
 Source: https://github.com/caelis-labs/acp-go-sdk
 Declared license: Apache-2.0
 --------------------------------------------------------------------------------
@@ -341,7 +341,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-golang.org/x/sys@v0.49.0
+golang.org/x/sys@v0.50.0
 Source: https://golang.org/x/sys
 Declared license: BSD-3-Clause
 --------------------------------------------------------------------------------
@@ -478,7 +478,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-@pierre/diffs@1.7.0-beta.4
+@pierre/diffs@1.7.2
 Source: npm package
 Declared license: apache-2.0
 --------------------------------------------------------------------------------
@@ -673,7 +673,7 @@ CONDITIONS OF ANY KIND, either express or implied. See the License for the
 specific language governing permissions and limitations under the License.
 
 ================================================================================
-@pierre/highlights@0.5.1
+@pierre/highlights@0.6.0
 Source: npm package
 Declared license: apache-2.0
 --------------------------------------------------------------------------------
@@ -1258,7 +1258,7 @@ CONDITIONS OF ANY KIND, either express or implied. See the License for the
 specific language governing permissions and limitations under the License.
 
 ================================================================================
-@pierre/theme@2.0.0
+@pierre/theme@2.1.0
 Source: https://github.com/pierrecomputer/pierre/tree/main/packages/theme
 Declared license: apache-2.0
 --------------------------------------------------------------------------------
@@ -1843,7 +1843,7 @@ CONDITIONS OF ANY KIND, either express or implied. See the License for the
 specific language governing permissions and limitations under the License.
 
 ================================================================================
-@pierre/words@0.2.2
+@pierre/words@0.3.0
 Source: npm package
 Declared license: apache-2.0
 --------------------------------------------------------------------------------
@@ -2038,7 +2038,7 @@ CONDITIONS OF ANY KIND, either express or implied. See the License for the
 specific language governing permissions and limitations under the License.
 
 ================================================================================
-@radix-ui/primitive@1.1.7
+@radix-ui/primitive@1.2.0
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2065,7 +2065,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-arrow@1.1.16
+@radix-ui/react-arrow@1.1.17
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2092,7 +2092,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-collection@1.1.16
+@radix-ui/react-collection@1.2.0
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2146,7 +2146,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-context@1.2.2
+@radix-ui/react-context@1.3.0
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2173,7 +2173,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-dialog@1.2.0
+@radix-ui/react-dialog@1.3.1
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2200,7 +2200,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-direction@1.1.5
+@radix-ui/react-direction@1.2.0
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2227,7 +2227,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-dismissable-layer@1.1.20
+@radix-ui/react-dismissable-layer@1.2.1
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2254,7 +2254,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-dropdown-menu@2.1.25
+@radix-ui/react-dropdown-menu@2.2.1
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2281,7 +2281,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-focus-guards@1.1.6
+@radix-ui/react-focus-guards@1.2.0
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2308,7 +2308,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-focus-scope@1.2.0
+@radix-ui/react-focus-scope@1.3.1
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2362,7 +2362,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-menu@2.1.25
+@radix-ui/react-menu@2.2.1
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2389,7 +2389,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-popper@1.3.8
+@radix-ui/react-popper@1.4.0
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2416,7 +2416,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-portal@1.1.18
+@radix-ui/react-portal@1.2.0
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2470,7 +2470,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-primitive@2.1.11
+@radix-ui/react-primitive@2.2.0
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2497,7 +2497,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-roving-focus@1.1.20
+@radix-ui/react-roving-focus@1.2.1
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2524,7 +2524,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-slot@1.4.0
+@radix-ui/react-slot@1.5.0
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2551,7 +2551,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-switch@1.3.8
+@radix-ui/react-switch@1.4.1
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2578,7 +2578,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-tooltip@1.3.0
+@radix-ui/react-tooltip@1.4.1
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2605,7 +2605,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-use-callback-ref@1.1.4
+@radix-ui/react-use-callback-ref@1.1.5
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2632,7 +2632,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-use-controllable-state@1.2.6
+@radix-ui/react-use-controllable-state@1.3.0
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -2794,7 +2794,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/react-visually-hidden@1.2.12
+@radix-ui/react-visually-hidden@1.2.13
 Source: https://radix-ui.com/primitives
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -3071,7 +3071,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@tanstack/react-virtual@3.14.13
+@tanstack/react-virtual@3.14.28
 Source: https://tanstack.com/virtual
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -3098,7 +3098,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@tanstack/virtual-core@3.17.11
+@tanstack/virtual-core@3.19.13
 Source: https://tanstack.com/virtual
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -3206,7 +3206,7 @@ MIT License
     SOFTWARE
 
 ================================================================================
-@types/react@19.3.0
+@types/react@19.3.3
 Source: https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -3800,7 +3800,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-dompurify@3.4.18
+dompurify@3.5.0
 Source: https://github.com/cure53/DOMPurify
 Declared license: (MPL-2.0 OR Apache-2.0)
 --------------------------------------------------------------------------------
@@ -4449,7 +4449,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-react-dom@19.3.0
+react-dom@19.3.1
 Source: https://react.dev/
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -4538,7 +4538,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-react@19.3.0
+react@19.3.1
 Source: https://react.dev/
 Declared license: MIT
 --------------------------------------------------------------------------------
@@ -4757,7 +4757,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-tailwind-merge@3.7.0
+tailwind-merge@3.7.1
 Source: https://github.com/dcastil/tailwind-merge
 Declared license: MIT
 --------------------------------------------------------------------------------
