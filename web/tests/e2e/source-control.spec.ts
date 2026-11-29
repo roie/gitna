@@ -60,7 +60,10 @@ test('invalid UTF-8 files show explicit errors without changing bytes', async ({
   }
   await page.goto(app.url)
   for (const folder of [app.repo, plain]) {
-    if (folder === plain) await switchFolderWithKeyboard(page, app.repo, plain)
+    if (folder === plain) {
+      await switchFolderWithKeyboard(page, app.repo, plain)
+      await expect(page).toHaveTitle('plain - Gitna')
+    }
     await page.getByRole('button', { name: 'Open command palette' }).click()
     const palette = page.getByRole('dialog', { name: 'Command palette' })
     await palette.getByRole('combobox', { name: 'Search files and commands' }).fill('malformed.txt')
