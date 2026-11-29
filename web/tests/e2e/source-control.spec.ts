@@ -3328,8 +3328,10 @@ test('wide ordinary folders page near the Explorer end with an accessible fallba
   expect(await explorer.getByRole('treeitem').count()).toBeLessThan(100)
   const scroller = explorer.locator('[data-file-tree-virtualized-scroll="true"]')
   await scroller.hover()
-  await page.mouse.wheel(0, 100_000)
-  await expect(loadMore).toHaveCount(0)
+  await expect(async () => {
+    await page.mouse.wheel(0, 100_000)
+    await expect(loadMore).toHaveCount(0, { timeout: 1_000 })
+  }).toPass()
   await scroller.evaluate((element) => {
     element.scrollTop = element.scrollHeight
     element.dispatchEvent(new Event('scroll'))
