@@ -15,7 +15,7 @@ async function openUnstaged(page: Page, path: string) {
 }
 
 async function append(page: Page, editor: ReturnType<Page['locator']>, text: string) {
-  await editor.click()
+  if (!(await editor.evaluate((element) => element.matches(':focus')))) await editor.click()
   await page.keyboard.press('Control+End')
   await page.keyboard.insertText(text)
 }
