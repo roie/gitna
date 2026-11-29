@@ -589,11 +589,9 @@ export function Explorer({
   const connectionHealthy = repository.connectionState === 'connected'
   const staged = snapshot?.staged ?? []
   const unstaged = snapshot?.unstaged ?? []
-  const repositoryRefreshing =
-    refreshingExplorer || repository.repositoryFilesLoading || repository.repositoryFileCountLoading
   const repositoryRefreshVisible = useLoadingIndicatorVisibility(refreshingExplorer)
   const refreshExplorer = async () => {
-    if (repositoryRefreshing) return
+    if (refreshingExplorer) return
     setRefreshingExplorer(true)
     try {
       await repository.refreshExplorer()

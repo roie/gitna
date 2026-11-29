@@ -368,6 +368,19 @@ async function pause(page: Page) {
   await page.clock.pauseAt(new Date(time.getTime() + 1000))
 }
 
+test('Explorer refresh runs while a background file load is pending', async ({ page, app }) => {
+  const count = await hold(page, '**/api/v1/files/count?*')
+  try {
+    await page.goto(app.url)
+    await count.request
+    const refreshed = page.waitForRequest('**/api/v1/files/search?*refresh=*')
+    await page.getByRole('button', { name: 'Refresh Explorer' }).click()
+    await refreshed
+  } finally {
+    count.release()
+  }
+})
+
 for (const delay of [80, 201]) {
   test(`entry submission delays its busy label (${delay} ms)`, async ({ page, app }) => {
     const pending = await hold(page, '**/api/v1/worktree/entry', 'POST')
