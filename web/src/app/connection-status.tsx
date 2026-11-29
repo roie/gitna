@@ -72,7 +72,7 @@ export function GlobalToastHost({
   useEffect(() => {
     const previous = previousState.current
     if (previous !== state) {
-      if (everConnected.current || connectionFailure) {
+      if (everConnected.current || connectionFailure || connectionIncident) {
         setAnnouncement(
           state === 'connected'
             ? 'Backend connection restored.'

@@ -320,6 +320,32 @@ test('failed authoritative directory refresh keeps the session non-ready', async
   }
 })
 
+test('recovery from an outage before the first connection announces its progress', async ({
+  page,
+  app,
+}) => {
+  test.setTimeout(90_000)
+  const proxy = new NativeTransportProxy(app.url)
+  await proxy.start()
+  try {
+    proxy.failNextDirectory(503, 'authoritative directory unavailable')
+    await page.goto(proxy.urlFor(app.url))
+    await proxy.waitForStream()
+    proxy.setOutage(true)
+    await expect(
+      page.locator('span[role="status"][data-connection-state="unreachable"]'),
+    ).toBeVisible({
+      timeout: 20_000,
+    })
+    proxy.failNextDirectory(503, 'authoritative directory unavailable')
+    proxy.setOutage(false)
+    await page.getByLabel('Notifications').getByRole('button', { name: 'Retry' }).click()
+    await expect(page.getByText('Refreshing backend state…')).toBeVisible()
+  } finally {
+    await proxy.close()
+  }
+})
+
 test('repeated Retry joins one native recovery and does not dispatch mutations', async ({
   page,
   app,
