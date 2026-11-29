@@ -27,6 +27,7 @@ test('native SSE severing preserves dirty editor and recovers through the same r
     await editor.click()
     await page.keyboard.press('Control+End')
     await page.keyboard.type(' native outage draft')
+    await expect(editor).toContainText('native outage draft')
     const beforeOutage = (await editor.textContent()) ?? ''
     const editorHandle = await editor.elementHandle()
     expect(editorHandle).not.toBeNull()
