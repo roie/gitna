@@ -41,6 +41,31 @@ async function refreshUnrelatedFile(
   await settleLayout(page)
 }
 
+async function lineTops(viewer: Locator, text: string): Promise<number[]> {
+  return viewer
+    .locator('[data-line]')
+    .evaluateAll(
+      (lines, text) =>
+        lines
+          .filter((line) => line.textContent === text)
+          .map((line) => line.getBoundingClientRect().top),
+      text,
+    )
+}
+
+async function expectReadingPositionKept(
+  scroller: Locator,
+  line: { text: string; top: number } | null,
+  scrollTop: number,
+): Promise<number> {
+  if (line != null) {
+    expect(Math.min(...(await lineTops(scroller, line.text)))).toBeLessThanOrEqual(line.top + 2)
+  }
+  const top = await scroller.evaluate((element) => element.scrollTop)
+  if (line == null) expect(top).toBeGreaterThanOrEqual(scrollTop - 2)
+  return top
+}
+
 async function visibleLine(viewer: Locator): Promise<{ text: string; top: number }> {
   const bounds = await viewer.boundingBox()
   expect(bounds).not.toBeNull()
@@ -160,15 +185,7 @@ for (const surface of ['Changes list', 'diff view'] as const) {
     if (anchor == null) {
       expect(await scroller.evaluate((element) => element.scrollTop)).toBe(600)
     } else {
-      const tops = await scroller
-        .locator('[data-line]')
-        .evaluateAll(
-          (lines, text) =>
-            lines
-              .filter((line) => line.textContent === text)
-              .map((line) => line.getBoundingClientRect().top),
-          anchor.text,
-        )
+      const tops = await lineTops(scroller, anchor.text)
       expect(tops.length, 'the same reading line remains rendered').toBeGreaterThan(0)
       expect(Math.min(...tops.map((top) => Math.abs(top - anchor.top)))).toBeLessThanOrEqual(2)
     }
@@ -177,18 +194,17 @@ for (const surface of ['Changes list', 'diff view'] as const) {
     expect(bounds).not.toBeNull()
     await page.mouse.move(bounds!.x + bounds!.width / 2, bounds!.y + bounds!.height / 2)
     const refresh = refreshUnrelatedFile(page, app.repo, 'refresh while scrolling')
-    let previousTop = await scroller.evaluate((element) => element.scrollTop)
+    const readingLine = () => (surface === 'diff view' ? visibleLine(scroller) : null)
+    let scrollTop = await scroller.evaluate((element) => element.scrollTop)
     for (let step = 0; step < 30; step++) {
+      const line = await readingLine()
       await page.mouse.wheel(0, 24)
       await settleLayout(page, 6)
-      const top = await scroller.evaluate((element) => element.scrollTop)
-      expect(top).toBeGreaterThanOrEqual(previousTop - 2)
-      previousTop = top
+      scrollTop = await expectReadingPositionKept(scroller, line, scrollTop)
     }
+    const line = await readingLine()
     await refresh
-    expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThanOrEqual(
-      previousTop - 2,
-    )
+    await expectReadingPositionKept(scroller, line, scrollTop)
 
     const treeScroller = tree.locator('[data-file-tree-virtualized-scroll="true"]')
     await treeScroller.evaluate((element) => {
