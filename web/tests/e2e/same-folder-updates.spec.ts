@@ -129,7 +129,9 @@ for (const dirty of [false, true]) {
         'connected',
       )
       await page.keyboard.press('Control+s')
-      await expect(page.getByText(/no such file/).first()).toBeVisible()
+      await expect(
+        page.getByText('main.txt no longer exists on disk, so it was not saved.', { exact: false }),
+      ).toBeVisible()
       expect(existsSync(join(app.repo, 'main.txt'))).toBe(false)
       await expect(editor).toContainText('draft')
     }

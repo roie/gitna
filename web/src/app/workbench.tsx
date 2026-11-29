@@ -1420,7 +1420,13 @@ export function Workbench({
           setRecentlySavedPath(path)
         }
       } catch (error) {
-        setReviewActionError(error instanceof Error ? error.message : String(error))
+        setReviewActionError(
+          error instanceof ApiError && error.code === 'file-not-found'
+            ? `${path} no longer exists on disk, so it was not saved. Your unsaved changes are kept.`
+            : error instanceof Error
+              ? error.message
+              : String(error),
+        )
         return false
       } finally {
         const activeDraft = worktreeDraftsRef.current.get(path)
