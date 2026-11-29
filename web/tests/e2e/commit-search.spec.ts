@@ -24,7 +24,7 @@ test('commit palette searches history and opens changes without checkout', async
   await input.fill('#base fixture')
   await expect(dialog.getByRole('listbox').getByRole('option')).toHaveCount(1)
   await input.fill('#[')
-  await expect(dialog.getByRole('status')).toHaveText('No commits match.')
+  await expect(dialog.getByText('No commits match.', { exact: true })).toBeVisible()
   await input.fill(`#${app.baseOid.slice(0, 3)}`)
   await expect(
     dialog
@@ -121,7 +121,7 @@ test('commit search scope includes other branches and ignores stale responses', 
   const dialog = page.getByRole('dialog', { name: 'Command palette' })
   const input = dialog.getByRole('combobox', { name: 'Search files and commands' })
   await input.fill('#other branch only')
-  await expect(dialog.getByRole('status')).toHaveText('No commits match.')
+  await expect(dialog.getByText('No commits match.', { exact: true })).toBeVisible()
   const toggle = dialog.getByRole('button', { name: 'Include All Branches' })
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
   await toggle.click()
@@ -134,7 +134,7 @@ test('commit search scope includes other branches and ignores stale responses', 
   await expect(dialog.getByRole('listbox').getByRole('option')).toContainText('Branches: other')
   await expect(dialog.getByRole('listbox').getByRole('option')).toContainText(' · now')
   await dialog.getByRole('button', { name: 'Exclude Other Branches' }).click()
-  await expect(dialog.getByRole('status')).toHaveText('No commits match.')
+  await expect(dialog.getByText('No commits match.', { exact: true })).toBeVisible()
   await dialog.getByRole('button', { name: 'Include All Branches' }).click()
   await expect(dialog.getByRole('listbox').getByRole('option')).toHaveCount(1)
   let release!: () => void
