@@ -61,6 +61,35 @@ async function visibleLine(viewer: Locator): Promise<{ text: string; top: number
   return line!
 }
 
+test('a refresh during background paging still loads the whole review', async ({ page, app }) => {
+  addScrollFiles(app.repo)
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route(
+    (url) => url.pathname.endsWith('/api/v1/review') && url.searchParams.has('cursor'),
+    async (route) => {
+      await held
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  const backgroundRequested = page.waitForRequest((request) =>
+    new URL(request.url()).searchParams.has('cursor'),
+  )
+  await page.goto(app.url)
+  const viewer = page.locator('.code-view')
+  await expect(viewer).toBeVisible()
+  await backgroundRequested
+  const refreshed = page.waitForResponse((response) => {
+    const url = new URL(response.url())
+    return url.pathname.endsWith('/api/v1/review') && !url.searchParams.has('lead')
+  })
+  writeFileSync(join(app.repo, 'modified.txt'), 'refreshed during background paging\n')
+  await refreshed
+  release()
+  await waitForFullReview(viewer)
+})
+
 test('file selection jumps directly to the selected diff without animated scrolling', async ({
   page,
   app,

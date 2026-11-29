@@ -34,6 +34,7 @@ interface ReviewPageNode {
 interface ReviewPagingState {
   applying: Promise<unknown>
   assembly: GitnaReviewAccumulator
+  background: boolean
   controller: AbortController
   cursor?: string
   hurry?: boolean
@@ -324,8 +325,9 @@ export function useReviewTarget({
       return
     }
     let active = true
-    const previousLoadedPages =
-      reviewPagingRef.current?.targetKey === target.key ? reviewPagingRef.current.loadedPages : 1
+    const previousPaging =
+      reviewPagingRef.current?.targetKey === target.key ? reviewPagingRef.current : null
+    const previousLoadedPages = previousPaging?.loadedPages ?? 1
     const reviewAbortController = new AbortController()
     reviewPagingRef.current = null
     const refreshingVisibleReview =
@@ -415,6 +417,7 @@ export function useReviewTarget({
       reviewPagingRef.current = {
         applying: Promise.resolve(),
         assembly,
+        background: request.lead || previousPaging?.background === true,
         controller: reviewAbortController,
         cursor: page.nextCursor,
         loadedPages,
@@ -510,7 +513,7 @@ export function useReviewTarget({
     (paging: ReviewPagingState, page: ReviewResponse) => {
       const applied = paging.applying.then(async () => {
         if (reviewPagingRef.current !== paging) return null
-        const result = paging.request.lead
+        const result = paging.background
           ? await appendGitnaReviewPageSliced(paging.assembly, page, waitForIdle)
           : appendGitnaReviewPage(paging.assembly, page)
         const data = await withDiffDrafts(
@@ -559,7 +562,7 @@ export function useReviewTarget({
           const node: ReviewPageNode =
             paging.pages ?? fetchReviewPages(repository.api, paging.request, paging.cursor, false)
           const page: ReviewResponse = await node.page
-          if (paging.request.lead && !paging.hurry) await waitUntilQuiet(paging.startedAt)
+          if (paging.background && !paging.hurry) await waitUntilQuiet(paging.startedAt)
           if (reviewPagingRef.current !== paging) return
           paging.pages = (await node.next) ?? undefined
           paging.cursor = page.nextCursor
@@ -567,7 +570,7 @@ export function useReviewTarget({
           const result = await applyReviewPage(paging, page)
           if (result == null) return
           if (
-            !paging.request.lead &&
+            !paging.background &&
             (untilPath == null || result.data.treeSource.pathToItemId.has(untilPath))
           )
             return
@@ -604,7 +607,7 @@ export function useReviewTarget({
 
   useEffect(() => {
     const paging = reviewPagingRef.current
-    if (reviewData == null || paging?.cursor == null || !paging.request.lead) return
+    if (reviewData == null || paging?.cursor == null || !paging.background) return
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
         if (reviewPagingRef.current === paging && !paging.loading) void loadMoreReview()
@@ -623,7 +626,7 @@ export function useReviewTarget({
       return
     }
     const paging = reviewPagingRef.current
-    if (paging?.cursor != null && paging.request.lead) void loadSelectedReview(selectedPath)
+    if (paging?.cursor != null && paging.background) void loadSelectedReview(selectedPath)
     else void loadMoreReview(selectedPath)
   }, [loadMoreReview, loadSelectedReview, reviewData, target?.selectedPath])
 
