@@ -30,6 +30,10 @@ async function hold(page: Page, pattern: string, method = 'GET') {
   })
   await page.route(pattern, async (route) => {
     if (route.request().method() !== method) return route.continue()
+    if (requested) {
+      await waiting
+      return route.continue().catch(() => undefined)
+    }
     requested = true
     received(route)
     await waiting
@@ -683,7 +687,7 @@ test('PDF navigation delays its visible indicator and cancels when closed', asyn
   try {
     await openFile(page, 'pending.pdf', true)
     const route = await pending.request
-    const status = page.getByRole('status').filter({ hasText: /^(Loading PDF|Opening file)…$/ })
+    const status = page.getByRole('status').filter({ hasText: /^(Loading PDF|Opening file)…/ })
     await page.clock.runFor(150)
     await expect(status).toHaveCount(0)
     await page.clock.runFor(70)
