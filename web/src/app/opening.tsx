@@ -9,14 +9,16 @@ export function Opening({
   path,
   deadline,
   logoURL,
+  pending,
 }: {
   path: string
   deadline: number
   logoURL?: string
+  pending?: boolean
 }) {
   const name = folderDisplayName(path)
   return (
-    <Loading operation={path} deadline={deadline}>
+    <Loading operation={path} deadline={deadline} pending={pending}>
       <main
         aria-busy="true"
         aria-labelledby="folder-loading-title"

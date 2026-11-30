@@ -4,6 +4,8 @@ import {
   type ApiClient,
   type DraftRecord,
   type MutateRequest,
+  type ReviewRequest,
+  reviewQuery,
 } from '../lib/api'
 import { appendGraph, computeGraph, type GraphRow } from './graph-lanes'
 import { DocumentStore, type DocumentSnapshot } from './documents'
@@ -18,6 +20,7 @@ import type {
   FileSearchResult,
   GraphCommit,
   RepoSnapshot,
+  ReviewResponse,
   StashEntry,
   Tag,
   FolderCatalog,
@@ -390,6 +393,7 @@ export class GitnaRepository {
 
   validatingFolder = false
   serverReachable = false
+  private prefetchedReview: { query: string; page: Promise<ReviewResponse> } | null = null
   private hasConnected = false
   firstSnapshotAt: number | null = null
 
@@ -2452,6 +2456,19 @@ export class GitnaRepository {
       this.activeOp = null
       this.emit()
     }
+  }
+
+  prefetchReview(request: ReviewRequest): Promise<ReviewResponse> {
+    const page = this.api.review(request)
+    page.catch(() => undefined)
+    this.prefetchedReview = { query: reviewQuery(request), page }
+    return page
+  }
+
+  review(request: ReviewRequest): Promise<ReviewResponse> {
+    const prefetched = this.prefetchedReview
+    this.prefetchedReview = null
+    return prefetched?.query === reviewQuery(request) ? prefetched.page : this.api.review(request)
   }
 
   openFolder(path: string, signal?: AbortSignal): Promise<{ root: string; href: string }> {

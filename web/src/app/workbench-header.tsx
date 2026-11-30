@@ -32,6 +32,7 @@ import {
   type Ref,
   type SetStateAction,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -70,6 +71,7 @@ interface HeaderProps {
   fileTreeOverlayOpen: boolean
   homeButtonRef?: Ref<HTMLButtonElement>
   initialUrl: string
+  pendingPath?: string | null
   lightThemeName: LightThemeName
   lineNumbers: boolean
   overflow: 'wrap' | 'scroll'
@@ -100,8 +102,11 @@ interface HeaderProps {
   setConversations?: (enabled: boolean) => void
 }
 
+let carriedPathDraft: string | null = null
+
 function LocalFolderForm({
   initialPath,
+  pendingPath,
   onOpenInNewTab,
   onRemoveRecent,
   onSwitch,
@@ -110,6 +115,7 @@ function LocalFolderForm({
   recentFolders = [],
 }: {
   initialPath: string
+  pendingPath?: string | null
   onOpenInNewTab?: (path: string) => Promise<void>
   onRemoveRecent?: (path: string) => Promise<void>
   onSwitch?: (path: string) => Promise<void>
@@ -127,12 +133,43 @@ function LocalFolderForm({
   const inputRef = useRef<HTMLInputElement>(null)
   const listboxRef = useRef<HTMLUListElement>(null)
   const listboxId = 'gitna-folder-location-suggestions'
+  const mountedPath = useRef(initialPath)
+  const pathRef = useRef(path)
+  pathRef.current = path
+  const pendingPathRef = useRef(pendingPath)
+  pendingPathRef.current = pendingPath
+
+  useLayoutEffect(() => {
+    const input = inputRef.current
+    const draft = carriedPathDraft
+    carriedPathDraft = null
+    if (input != null && draft != null) {
+      setPath(draft)
+      input.focus()
+    }
+    return () => {
+      const edited =
+        pathRef.current !== mountedPath.current && pathRef.current !== pendingPathRef.current
+      if (document.activeElement === input && edited) {
+        carriedPathDraft = pathRef.current
+        queueMicrotask(() => {
+          carriedPathDraft = null
+        })
+      }
+    }
+  }, [])
 
   useEffect(() => {
+    if (mountedPath.current === initialPath) return
+    mountedPath.current = initialPath
     setPath(initialPath)
     setSuggestionsOpen(false)
     setActiveIndex(-1)
   }, [initialPath])
+
+  useEffect(() => {
+    if (pendingPath != null) setPath(pendingPath)
+  }, [pendingPath])
 
   const suggestions = useMemo(() => {
     const available = recentFolders.filter((folder) => folder.path !== initialPath)
@@ -419,6 +456,7 @@ export const WorkbenchHeader = memo(function WorkbenchHeader({
   fileTreeOverlayOpen,
   homeButtonRef,
   initialUrl,
+  pendingPath,
   lightThemeName,
   lineNumbers,
   overflow,
@@ -467,6 +505,7 @@ export const WorkbenchHeader = memo(function WorkbenchHeader({
       </button>
       <LocalFolderForm
         initialPath={initialUrl}
+        pendingPath={pendingPath}
         onOpenInNewTab={onOpenFolderInNewTab}
         onRemoveRecent={onRemoveRecentFolder}
         onSwitch={onOpenFolder}

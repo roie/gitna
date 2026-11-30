@@ -1,25 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { FOLDER_OPEN_LOADING_DELAY_MS } from '../components/ui/loading'
 import { Theme } from '../lib/theme/theme-root'
 import { createFolderRepository, RepositoryProvider } from '../repository/repository-provider'
 import { isHomePath } from './navigation'
+import { folderDisplayName, Opening } from './opening'
 import { ScrollbarGutterVariables } from './scrollbar-gutter'
 import { WorkerPoolContext } from './worker-pool'
 
 type ReviewUI = typeof import('./workbench').Workbench
 
-const FIRST_READ_WAIT_MS = 150
-
-function firstReadOrDeadline(first: Promise<void>, signal?: AbortSignal): Promise<void> {
+function settled(work: Promise<unknown>, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
-    const finish = () => {
-      clearTimeout(timer)
-      signal?.removeEventListener('abort', finish)
-      resolve()
-    }
-    const timer = setTimeout(finish, FIRST_READ_WAIT_MS)
-    signal?.addEventListener('abort', finish)
-    void first.then(finish, finish)
+    signal?.addEventListener('abort', () => resolve(), { once: true })
+    void work.then(
+      () => resolve(),
+      () => resolve(),
+    )
   })
+}
+
+async function prepareFolder(
+  prepared: ReturnType<typeof createFolderRepository>,
+  signal?: AbortSignal,
+): Promise<void> {
+  await settled(prepared.refreshCurrentFolder(), signal)
+  if (signal?.aborted) return
+  const { prefetchFirstReview } = await import('../features/viewer/use-review-target')
+  await settled(prefetchFirstReview(prepared), signal)
 }
 
 type Destination = {
@@ -44,6 +51,34 @@ export function App({
   const [homeOpen, setHomeOpen] = useState(isHomePath(window.location.pathname))
   const activeFolderURL = useRef(folderURL)
   const [focusFolderOnReady, setFocusFolderOnReady] = useState(false)
+  const [opening, setOpening] = useState<{
+    path: string
+    startedAt: number
+    pending: boolean
+  } | null>(null)
+  const [navigating, setNavigating] = useState(false)
+  const pendingNavigation = useRef<AbortController | null>(null)
+  const abortNavigation = useCallback(() => {
+    const controller = pendingNavigation.current
+    if (controller == null) return
+    pendingNavigation.current = null
+    controller.abort()
+    setNavigating(false)
+    setOpening((current) => (current?.pending === true ? { ...current, pending: false } : current))
+  }, [])
+  const folderSwitchChanged = useCallback(
+    (path: string | null) => {
+      if (path != null) abortNavigation()
+      setOpening((current) => {
+        if (path == null)
+          return current?.pending === true ? { ...current, pending: false } : current
+        return current?.pending === true && current.path === path
+          ? current
+          : { path, startedAt: performance.now(), pending: true }
+      })
+    },
+    [abortNavigation],
+  )
   const cancelFolderSwitch = useRef<(() => void) | null>(null)
   const registerFolderSwitchCancellation = useCallback((cancel: (() => void) | null) => {
     cancelFolderSwitch.current = cancel
@@ -63,7 +98,7 @@ export function App({
       if (signal?.aborted) return
       const openedAt = performance.now()
       const prepared = createFolderRepository(target.href)
-      await firstReadOrDeadline(prepared.refreshCurrentFolder(), signal)
+      await prepareFolder(prepared, signal)
       if (signal?.aborted) return
       window.history.pushState(
         {
@@ -84,27 +119,31 @@ export function App({
     [],
   )
 
-  const navigateHome = useCallback((open: boolean) => {
-    cancelFolderSwitch.current?.()
-    const target = open
-      ? new URL(
-          isHomePath(new URL(activeFolderURL.current).pathname) ? './' : '../',
-          activeFolderURL.current,
-        ).href
-      : activeFolderURL.current
-    if (target === window.location.href) return
-    window.history.pushState(
-      {
-        ...window.history.state,
-        gitnaFolderIndex: ++historyIndex.current,
-        gitnaFolderURL: activeFolderURL.current,
-      },
-      '',
-      target,
-    )
-    historyHref.current = target
-    setHomeOpen(open)
-  }, [])
+  const navigateHome = useCallback(
+    (open: boolean) => {
+      cancelFolderSwitch.current?.()
+      abortNavigation()
+      const target = open
+        ? new URL(
+            isHomePath(new URL(activeFolderURL.current).pathname) ? './' : '../',
+            activeFolderURL.current,
+          ).href
+        : activeFolderURL.current
+      if (target === window.location.href) return
+      window.history.pushState(
+        {
+          ...window.history.state,
+          gitnaFolderIndex: ++historyIndex.current,
+          gitnaFolderURL: activeFolderURL.current,
+        },
+        '',
+        target,
+      )
+      historyHref.current = target
+      setHomeOpen(open)
+    },
+    [abortNavigation],
+  )
 
   useEffect(() => {
     window.history.replaceState(
@@ -117,6 +156,7 @@ export function App({
     )
     const onPopState = (event: PopStateEvent) => {
       cancelFolderSwitch.current?.()
+      abortNavigation()
       const nextIndex: unknown = event.state?.gitnaFolderIndex
       if (restoringHistory.current) {
         if (nextIndex === historyIndex.current && window.location.href === historyHref.current) {
@@ -147,14 +187,26 @@ export function App({
       historyIndex.current = nextIndex
       historyHref.current = window.location.href
       destination.hash = ''
-      activeFolderURL.current = destination.href
-      setHomeOpen(isHome)
-      setFocusFolderOnReady(true)
-      setSearchRequest(0)
-      setDestination({
-        folderURL: destination.href,
-        folderPath: event.state?.gitnaFolderPath,
-        openedAt: performance.now(),
+      const folderPath: string | undefined = event.state?.gitnaFolderPath
+      const controller = new AbortController()
+      pendingNavigation.current = controller
+      const openedAt = performance.now()
+      setNavigating(true)
+      setOpening({
+        path: folderPath ?? folderDisplayName(decodeURIComponent(destination.pathname)),
+        startedAt: openedAt,
+        pending: true,
+      })
+      const prepared = createFolderRepository(destination.href)
+      void prepareFolder(prepared, controller.signal).then(() => {
+        if (controller.signal.aborted) return
+        pendingNavigation.current = null
+        setNavigating(false)
+        activeFolderURL.current = destination.href
+        setHomeOpen(isHome)
+        setFocusFolderOnReady(true)
+        setSearchRequest(0)
+        setDestination({ folderURL: destination.href, folderPath, openedAt, prepared })
       })
     }
     const onHashChange = () => {
@@ -172,7 +224,7 @@ export function App({
       window.removeEventListener('popstate', onPopState)
       window.removeEventListener('hashchange', onHashChange)
     }
-  }, [])
+  }, [abortNavigation])
 
   useEffect(() => {
     if (prepared == null || folderPath != null) return
@@ -227,8 +279,18 @@ export function App({
               onFolderNavigate={navigateFolder}
               onNavigationGuardChange={registerNavigationGuard}
               onFolderSwitchCancellationChange={registerFolderSwitchCancellation}
+              onFolderSwitchChange={folderSwitchChanged}
+              navigating={navigating}
             />
           </RepositoryProvider>
+          {opening != null && (
+            <Opening
+              key={opening.startedAt}
+              path={opening.path}
+              deadline={opening.startedAt + FOLDER_OPEN_LOADING_DELAY_MS}
+              pending={opening.pending}
+            />
+          )}
           <div id="dark-mode-portal-container" className="dark" data-theme="dark" />
           <div id="light-mode-portal-container" className="light" data-theme="light" />
         </Theme>

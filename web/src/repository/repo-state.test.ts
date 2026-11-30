@@ -2739,3 +2739,26 @@ describe('operation feedback', () => {
     expect(repo.busy).toBe(false)
   })
 })
+
+describe('prefetched review', () => {
+  it('serves the first matching review request once', async () => {
+    const review = vi.fn(auxApi.review)
+    const state = createRepoState({ api: { ...auxApi, review } })
+    const prefetched = state.prefetchReview({ scope: 'unstaged', lead: true })
+
+    expect(state.review({ scope: 'unstaged', lead: true })).toBe(prefetched)
+    expect(review).toHaveBeenCalledTimes(1)
+    await state.review({ scope: 'unstaged', lead: true })
+    expect(review).toHaveBeenCalledTimes(2)
+  })
+
+  it('discards a prefetch that does not match the first request', async () => {
+    const review = vi.fn(auxApi.review)
+    const state = createRepoState({ api: { ...auxApi, review } })
+    const prefetched = state.prefetchReview({ scope: 'unstaged', lead: true })
+
+    expect(state.review({ scope: 'staged', lead: true })).not.toBe(prefetched)
+    await state.review({ scope: 'unstaged', lead: true })
+    expect(review).toHaveBeenCalledTimes(3)
+  })
+})

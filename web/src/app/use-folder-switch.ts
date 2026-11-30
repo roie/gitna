@@ -130,7 +130,8 @@ export function useFolderSwitch({
     path: string
     returnHome: boolean
   } | null>(null)
-  const [validatingFolder, setValidatingFolder] = useState(false)
+  const [switchingPath, setSwitchingPath] = useState<string | null>(null)
+  const validatingFolder = switchingPath != null
   const cancelFolderSwitch = useCallback(() => {
     const operation = folderSwitchOperationRef.current
     if (operation == null) return
@@ -138,7 +139,7 @@ export function useFolderSwitch({
     operation.controller.abort()
     allowFolderNavigationRef.current = false
     repository.validatingFolder = false
-    setValidatingFolder(false)
+    setSwitchingPath(null)
   }, [allowFolderNavigationRef, folderSwitchOperationRef, repository])
   const nextFolderSwitchIDRef = useRef(0)
   const folderSwitchRestoreFocusRef = useRef<HTMLElement | null>(null)
@@ -176,7 +177,7 @@ export function useFolderSwitch({
         (document.activeElement instanceof HTMLElement ? document.activeElement : null)
       folderSwitchOperationRef.current = { controller, id, previousFocus }
       repository.validatingFolder = true
-      setValidatingFolder(true)
+      setSwitchingPath(path)
       const traceStartup = startupTraceEnabled()
       if (traceStartup) {
         try {
@@ -205,7 +206,7 @@ export function useFolderSwitch({
           folderSwitchOperationRef.current = null
           folderSwitchRestoreFocusRef.current = previousFocus
           repository.validatingFolder = false
-          setValidatingFolder(false)
+          setSwitchingPath(null)
           setHomeOpen(false)
           try {
             sessionStorage.removeItem(switchStartupStorageKey)
@@ -223,7 +224,7 @@ export function useFolderSwitch({
         folderSwitchOperationRef.current = null
         folderSwitchRestoreFocusRef.current = previousFocus
         repository.validatingFolder = false
-        setValidatingFolder(false)
+        setSwitchingPath(null)
         if (traceStartup) {
           try {
             sessionStorage.removeItem(switchStartupStorageKey)
@@ -324,6 +325,7 @@ export function useFolderSwitch({
 
   return {
     cancelFolderSwitch,
+    switchingPath,
     validatingFolder,
     openFolderInNewTab,
     pendingFolderSwitch,

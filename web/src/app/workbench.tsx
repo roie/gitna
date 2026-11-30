@@ -270,6 +270,8 @@ type WorkbenchProps = {
   openedAt?: number
   firstOpen?: boolean
   onFolderSwitchCancellationChange?: (cancel: (() => void) | null) => void
+  onFolderSwitchChange?: (path: string | null) => void
+  navigating?: boolean
   searchRequest?: number
   focusOnReady?: boolean
   onFolderNavigate?: (href: string, folderPath: string, signal?: AbortSignal) => Promise<void>
@@ -284,6 +286,8 @@ export function Workbench({
   openedAt,
   firstOpen = false,
   onFolderSwitchCancellationChange,
+  onFolderSwitchChange,
+  navigating = false,
   searchRequest = 0,
   focusOnReady = false,
   onFolderNavigate,
@@ -1247,6 +1251,7 @@ export function Workbench({
   }, [homeOpen])
   const {
     cancelFolderSwitch,
+    switchingPath,
     validatingFolder,
     openFolderInNewTab,
     pendingFolderSwitch,
@@ -1808,6 +1813,14 @@ export function Workbench({
     onFolderSwitchCancellationChange?.(cancelFolderSwitch)
     return () => onFolderSwitchCancellationChange?.(null)
   }, [cancelFolderSwitch, onFolderSwitchCancellationChange])
+  useEffect(() => onFolderSwitchChange?.(switchingPath), [onFolderSwitchChange, switchingPath])
+  useEffect(() => {
+    if (!navigating) return
+    repository.validatingFolder = true
+    return () => {
+      if (folderSwitchOperationRef.current == null) repository.validatingFolder = false
+    }
+  }, [navigating, repository])
 
   return (
     <FolderOpenDeadline.Provider value={paneDeadline}>
@@ -1834,6 +1847,7 @@ export function Workbench({
               fileTreeOverlayOpen={fileTreeOverlayOpen}
               homeButtonRef={homeButtonRef}
               initialUrl={folderPath ?? repository.folders?.current.path ?? ''}
+              pendingPath={switchingPath}
               lightThemeName={lightThemeName}
               lineNumbers={lineNumbers}
               overflow={overflow}
@@ -1892,7 +1906,7 @@ export function Workbench({
           <div
             aria-hidden={homeOpen || undefined}
             className={homeOpen ? 'hidden' : 'contents'}
-            inert={homeOpen || validatingFolder || undefined}
+            inert={homeOpen || validatingFolder || navigating || undefined}
           >
             {themesHydrated && (
               <Sidebar

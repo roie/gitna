@@ -169,6 +169,14 @@ function repositoryFileErrorMessage(error: unknown): string {
   return 'Gitna couldn’t read this file. Try again or select another file.'
 }
 
+export function prefetchFirstReview(repository: GitnaRepository): Promise<unknown> {
+  const target = getReviewTarget(repository)
+  if (target?.request == null || target.filePath != null || target.comparison != null) {
+    return Promise.resolve()
+  }
+  return repository.prefetchReview({ ...target.request, lead: true, selected: target.selectedPath })
+}
+
 export function getReviewTarget(repository: GitnaRepository): ReviewTarget | null {
   if (repository.repositoryFileComparisonActive && repository.repositoryFileComparison != null) {
     const comparison = repository.repositoryFileComparison
@@ -391,7 +399,7 @@ export function useReviewTarget({
         selected: target.selectedPath,
         signal: reviewAbortController.signal,
       }
-      let page = await repository.api.review(request)
+      let page = await repository.review(request)
       const pages =
         request.lead && page.nextCursor != null
           ? fetchReviewPages(repository.api, request, page.nextCursor)

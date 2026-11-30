@@ -1375,8 +1375,8 @@ test('a delayed destination snapshot restores focus when the workbench becomes u
   try {
     await page.getByRole('combobox', { name: 'Folder path' }).fill(folder)
     await page.getByRole('button', { name: 'Switch folder' }).click()
-    await expect(page).toHaveURL(/focus-destination\/$/)
     await expect(page.getByRole('combobox', { name: 'Folder path' })).toHaveValue(folder)
+    await expect(page).toHaveURL(app.url)
     await expect(page.locator('[data-folder-loading]')).toHaveCount(0)
   } finally {
     release()

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import type { Page, Route } from '@playwright/test'
 import { expect, test } from './fixtures.js'
 import { pdfFixture } from './pdf-fixture.js'
@@ -107,99 +107,124 @@ async function switchAway(page: Page, repo: string) {
   await expect(page).toHaveURL(/deadline-source\/$/)
 }
 
-test('a late Graph pane uses the folder acceptance deadline', async ({ page, app }) => {
+test('Back shows one opening status until the snapshot and Graph are read', async ({
+  page,
+  app,
+}) => {
   await page.goto(app.url)
-  const disclosure = page.locator('button[data-section="graph"]')
-  await expect(disclosure).toBeVisible()
-  if ((await disclosure.getAttribute('aria-expanded')) === 'true') await disclosure.click()
-  await expect(disclosure).toHaveAttribute('aria-expanded', 'false')
-  await switchAway(page, app.repo)
-  const graph = await hold(page, `${new URL('api/v1/graph', app.url).href}?*`)
-  try {
-    await pause(page)
-    await page.goBack()
-    const route = await graph.request
-    const status = page.getByRole('heading', { name: 'Loading graph…' })
-    await expect(disclosure).toHaveAttribute('aria-expanded', 'false')
-    await page.clock.runFor(600)
-    await disclosure.click()
-    await page.clock.runFor(199)
-    await expect(status).toHaveCount(0)
-    await page.clock.runFor(2)
-    await expect(status).toBeVisible()
-    await route.continue()
-  } finally {
-    graph.release()
-  }
-})
-
-test('a slow snapshot gets one status before the pane grace period', async ({ page, app }) => {
-  await page.goto(app.url)
-  const disclosure = page.locator('button[data-section="graph"]')
   const path = page.getByRole('combobox', { name: 'Folder path' })
   await expect(path).toHaveValue(app.repo)
   await switchAway(page, app.repo)
   const snapshot = await hold(page, new URL('api/v1/snapshot', app.url).href)
-  const folders = await hold(page, new URL('api/v1/folders', app.url).href)
   const graph = await hold(page, `${new URL('api/v1/graph', app.url).href}?*`)
+  const opening = page.locator('[data-folder-loading]')
+  const folderStatus = page.getByRole('heading', { name: 'Loading repository…' })
+  const graphStatus = page.getByRole('heading', { name: 'Loading graph…' })
   try {
     await pause(page)
     await page.goBack()
     const route = await snapshot.request
-    await expect(path).toHaveValue(app.repo)
-    const folderStatus = page.getByRole('heading', { name: 'Loading repository…' })
-    const graphStatus = page.getByRole('heading', { name: 'Loading graph…' })
-    await page.clock.runFor(801)
-    await expect(folderStatus).toBeVisible()
-    await expect(page.locator('section[role=status]:visible')).toHaveCount(1)
+    await page.clock.runFor(799)
+    await expect(opening).toHaveCount(0)
+    await expect(page).toHaveTitle('deadline-source - Gitna')
+    await page.clock.runFor(2)
+    await expect(
+      opening.getByRole('heading', { name: `Opening ${basename(app.repo)}` }),
+    ).toBeVisible()
     await route.continue()
     snapshot.release()
     const graphRoute = await graph.request
-    await expect(disclosure).toBeVisible()
-    if ((await disclosure.getAttribute('aria-expanded')) === 'false') await disclosure.click()
-    await expect(folderStatus).toHaveCount(0)
-    await page.clock.runFor(199)
-    await expect(graphStatus).toHaveCount(0)
-    await page.clock.runFor(2)
-    await expect(graphStatus).toBeVisible()
+    await page.clock.runFor(1_000)
+    await expect(opening).toBeVisible()
+    await expect(page).toHaveTitle('deadline-source - Gitna')
     await graphRoute.continue()
+    graph.release()
+    await expect(page).toHaveTitle(`${basename(app.repo)} - Gitna`)
+    await expect(path).toHaveValue(app.repo)
+    await expect(folderStatus).toHaveCount(0)
+    await expect(graphStatus).toHaveCount(0)
+    await page.clock.runFor(400)
+    await expect(opening).toHaveCount(0)
   } finally {
     snapshot.release()
-    const foldersRoute = folders.isRequested() ? await folders.request : undefined
-    await foldersRoute?.continue()
-    folders.release()
     graph.release()
   }
 })
 
-test('Stage cannot submit while the destination snapshot is pending', async ({ page, app }) => {
-  const initial = join(dirname(app.repo), 'stage-source')
-  mkdirSync(initial)
+test('the current view rejects actions while the destination is read', async ({ page, app }) => {
+  const destination = join(dirname(app.repo), 'stage-destination')
+  mkdirSync(destination)
   await page.goto(app.url)
   const input = page.getByRole('combobox', { name: 'Folder path' })
-  await input.fill(initial)
-  await input.press('Enter')
-  await expect(page).toHaveURL(/stage-source\/$/)
-  const snapshot = await hold(page, new URL('api/v1/snapshot', app.url).href)
   const stage = page.getByRole('button', { name: 'Stage file modified.txt', exact: true })
-  const stagedRequests: string[] = []
+  await stage.hover()
+  const box = await stage.boundingBox()
+  expect(box).not.toBeNull()
+  const snapshot = await hold(page, '**/stage-destination/api/v1/snapshot')
+  const operations: string[] = []
   page.on('request', (request) => {
-    if (new URL(request.url()).searchParams.get('op') === 'stage')
-      stagedRequests.push(request.url())
+    if (request.url().includes('/api/v1/operations')) operations.push(request.url())
   })
   try {
-    await input.fill(app.repo)
+    await input.fill(destination)
     await input.press('Enter')
     const route = await snapshot.request
     await expect(page).toHaveURL(app.url)
-    await expect(stage).toHaveCount(0)
-    expect(stagedRequests).toEqual([])
+    await expect(stage).toBeVisible()
+    await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2)
+    await page.keyboard.press('Control+s')
     await route.continue()
     snapshot.release()
-    await stage.click()
-    await expect
-      .poll(() => stagedRequests)
-      .toEqual([new URL('api/v1/operations?op=stage', app.url).href])
+    await expect(page).toHaveURL(/stage-destination\/$/)
+    expect(operations).toEqual([])
+  } finally {
+    snapshot.release()
+  }
+})
+
+test('Back and Forward keep the current view until the destination is read', async ({
+  page,
+  app,
+}) => {
+  const destination = join(dirname(app.repo), 'history-destination')
+  mkdirSync(destination)
+  await page.goto(app.url)
+  const input = page.getByRole('combobox', { name: 'Folder path' })
+  await input.fill(destination)
+  await input.press('Enter')
+  await expect(page).toHaveTitle('history-destination - Gitna')
+  const destinationURL = page.url()
+  await page.goBack()
+  await expect(page).toHaveTitle(`${basename(app.repo)} - Gitna`)
+  const stage = page.getByRole('button', { name: 'Stage file modified.txt', exact: true })
+  await stage.hover()
+  const box = await stage.boundingBox()
+  expect(box).not.toBeNull()
+  const snapshot = await hold(page, '**/history-destination/api/v1/snapshot')
+  const operations: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/api/v1/operations')) operations.push(request.url())
+  })
+  try {
+    await page.goForward()
+    const route = await snapshot.request
+    await expect(page).toHaveURL(destinationURL)
+    await expect(page).toHaveTitle(`${basename(app.repo)} - Gitna`)
+    await expect(stage).toBeVisible()
+    await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2)
+    await page.keyboard.press('Control+s')
+    await page.goBack()
+    await expect(page).toHaveURL(app.url)
+    await route.continue()
+    snapshot.release()
+    await page.unroute('**/history-destination/api/v1/snapshot')
+    await page.waitForTimeout(300)
+    await expect(page).toHaveTitle(`${basename(app.repo)} - Gitna`)
+    await expect(page.locator('[data-folder-loading]')).toHaveCount(0)
+    expect(operations).toEqual([])
+    await page.goForward()
+    await expect(page).toHaveURL(destinationURL)
+    await expect(page).toHaveTitle('history-destination - Gitna')
   } finally {
     snapshot.release()
   }
@@ -264,7 +289,7 @@ test('validation locks editing and mutations but Back to Home cancels the switch
   }
 })
 
-test('typing in destination chrome before snapshot prevents focus stealing', async ({
+test('typing in the folder path during a pending switch survives the swap', async ({
   page,
   app,
 }) => {
@@ -278,16 +303,16 @@ test('typing in destination chrome before snapshot prevents focus stealing', asy
     await input.fill(dest)
     await input.press('Enter')
     const route = await pending.request
-    await expect.poll(() => page.url()).toContain('focus-before-snapshot')
     await expect(input).toHaveValue(dest)
     await input.press('End')
     await input.pressSequentially('/typed')
-    await expect(input).toBeFocused()
     await route.continue()
     pending.release()
+    await expect.poll(() => page.url()).toContain('focus-before-snapshot')
     await expect(page.getByRole('button', { name: 'Refresh Explorer' })).toBeEnabled()
     await expect(input).toBeFocused()
-    await expect(input).toHaveValue(`${dest}/typed`)
+    await input.pressSequentially('/more')
+    await expect(input).toHaveValue(`${dest}/typed/more`)
   } finally {
     pending.release()
   }
@@ -970,7 +995,7 @@ for (const speed of ['fast', 'slow'] as const) {
     }
   })
 
-  test(`folder switch shows destination chrome before its snapshot (${speed})`, async ({
+  test(`folder switch keeps the current view until the destination is read (${speed})`, async ({
     page,
     app,
   }) => {
@@ -979,8 +1004,10 @@ for (const speed of ['fast', 'slow'] as const) {
     await page.goto(app.url)
     const input = page.getByRole('combobox', { name: 'Folder path' })
     await expect(input).toHaveValue(app.repo)
+    await expect(page.getByRole('button', { name: 'Refresh Explorer' })).toBeEnabled()
     await input.fill(folder)
-    const pending = await hold(page, '**/api/v1/snapshot')
+    const pending = await hold(page, '**/destination/api/v1/snapshot')
+    const opening = page.locator('[data-folder-loading]')
     const status = page.getByRole('heading', { name: 'Loading repository…', exact: true })
     const review = page.locator('[aria-label="Review"]')
     try {
@@ -988,22 +1015,25 @@ for (const speed of ['fast', 'slow'] as const) {
       const box = await review.boundingBox()
       await input.press('Enter')
       const route = await pending.request
-      await page.clock.runFor(150)
-      await expect.poll(() => page.url()).not.toBe(app.url)
       await expect(input).toHaveValue(folder)
-      await page.clock.runFor(slow ? 649 : 100)
-      await expect(status).toHaveCount(0)
+      await page.clock.runFor(slow ? 799 : 300)
+      expect(page.url()).toBe(app.url)
+      await expect(page).toHaveTitle(`${basename(app.repo)} - Gitna`)
+      await expect(opening).toHaveCount(0)
       if (slow) {
         await page.clock.runFor(2)
-        await expect(status).toBeVisible()
-        await expect(page.locator('section[role=status]:visible')).toHaveCount(1)
+        await expect(opening).toBeVisible()
+        await expect(opening.getByRole('heading', { name: 'Opening destination' })).toBeVisible()
       }
-      expect(await review.boundingBox()).toEqual(box)
-      await expect(page.locator('[data-folder-loading]')).toHaveCount(0)
       await route.continue()
       pending.release()
+      await expect(page).toHaveTitle('destination - Gitna')
+      expect(page.url()).not.toBe(app.url)
       await expect(status).toHaveCount(0)
       await expect(page.getByText('Loading files…')).toHaveCount(0)
+      expect(await review.boundingBox()).toEqual(box)
+      await page.clock.runFor(400)
+      await expect(opening).toHaveCount(0)
     } finally {
       pending.release()
     }
@@ -1202,49 +1232,76 @@ test('SVG preview keeps its image mounted during pending revisions', async ({ pa
   await expect(page.getByText('Updating SVG preview…', { exact: true })).toHaveCount(0)
 })
 
-test('switching between two clean repositories never blinks the chrome', async ({ page, app }) => {
-  const folders = ['clean-a', 'clean-b'].map((name) => join(dirname(app.repo), name))
-  for (const folder of folders) {
-    mkdirSync(folder)
-    writeFileSync(join(folder, 'file.txt'), `${folder}\n`)
-    for (const args of [
-      ['init', '-q', '-b', 'main'],
-      ['add', '.'],
-      ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'init'],
-    ]) {
-      execFileSync('git', args, { cwd: folder })
+for (const readDelay of [300, 1_000]) {
+  test(`switching between two clean repositories never blinks the chrome (${readDelay} ms read)`, async ({
+    page,
+    app,
+  }) => {
+    const folders = ['clean-a', 'clean-b'].map((name) => join(dirname(app.repo), name))
+    for (const folder of folders) {
+      mkdirSync(folder)
+      writeFileSync(join(folder, 'file.txt'), `${folder}\n`)
+      for (const args of [
+        ['init', '-q', '-b', 'main'],
+        ['add', '.'],
+        ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'init'],
+      ]) {
+        execFileSync('git', args, { cwd: folder })
+      }
     }
-  }
-  await page.goto(app.url)
-  const input = page.getByRole('combobox', { name: 'Folder path' })
-  const open = async (folder: string) => {
-    await input.fill(folder)
-    await input.press('Enter')
-    await expect(input).toHaveValue(folder)
-    await expect(page.getByRole('heading', { name: 'Working tree clean' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Refresh Graph' })).toBeEnabled()
-  }
-  await open(folders[0]!)
-  await page.evaluate(() => {
-    const frames: string[] = []
-    Object.assign(window, { frames })
-    const loop = () => {
-      const reveal = document.querySelector<HTMLButtonElement>(
-        'button[aria-label="Reveal folder in file manager"]',
-      )
-      const review = document.querySelector<HTMLElement>('[aria-label="Review"]')
-      const fetchButton = document.querySelector<HTMLButtonElement>('button[aria-label="Fetch"]')
-      if (reveal == null || reveal.disabled) frames.push('reveal unavailable')
-      if (fetchButton == null || fetchButton.disabled) frames.push('fetch unavailable')
-      if (review == null || !review.innerText.includes('Working tree clean')) {
-        frames.push('review text missing')
+    await page.goto(app.url)
+    const input = page.getByRole('combobox', { name: 'Folder path' })
+    const open = async (folder: string) => {
+      await input.fill(folder)
+      await input.press('Enter')
+      await expect(page).toHaveTitle(`${basename(folder)} - Gitna`)
+      await expect(page.getByRole('heading', { name: 'Working tree clean' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Refresh Graph' })).toBeEnabled()
+    }
+    await open(folders[0]!)
+    await page.evaluate(() => {
+      const frames: string[] = []
+      Object.assign(window, { frames })
+      const loop = () => {
+        const reveal = document.querySelector<HTMLButtonElement>(
+          'button[aria-label="Reveal folder in file manager"]',
+        )
+        const review = document.querySelector<HTMLElement>('[aria-label="Review"]')
+        const fetchButton = document.querySelector<HTMLButtonElement>('button[aria-label="Fetch"]')
+        if (reveal == null || reveal.disabled) frames.push('reveal unavailable')
+        if (fetchButton == null || fetchButton.disabled) frames.push('fetch unavailable')
+        if (review == null || !review.innerText.includes('Working tree clean')) {
+          frames.push('review text missing')
+        }
+        if (document.querySelector('[title="1 files in Repository"]') == null) {
+          frames.push('file count missing')
+        }
+        requestAnimationFrame(loop)
       }
       requestAnimationFrame(loop)
-    }
-    requestAnimationFrame(loop)
+    })
+    await page.route(
+      (url) => url.pathname.endsWith('/api/v1/snapshot'),
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, readDelay))
+        await route.continue()
+      },
+    )
+    await open(folders[1]!)
+    const secondURL = page.url()
+    await open(folders[0]!)
+    const thirdURL = page.url()
+    await page.goBack()
+    await expect(page).toHaveURL(secondURL)
+    await expect(page).toHaveTitle('clean-b - Gitna')
+    await expect(page.getByRole('button', { name: 'Refresh Graph' })).toBeEnabled()
+    await page.goForward()
+    await expect(page).toHaveURL(thirdURL)
+    await expect(page).toHaveTitle('clean-a - Gitna')
+    await expect(page.getByRole('button', { name: 'Refresh Graph' })).toBeEnabled()
+    await page.waitForTimeout(300)
+    expect(await page.evaluate(() => (window as unknown as { frames: string[] }).frames)).toEqual(
+      [],
+    )
   })
-  await open(folders[1]!)
-  await open(folders[0]!)
-  await page.waitForTimeout(300)
-  expect(await page.evaluate(() => (window as unknown as { frames: string[] }).frames)).toEqual([])
-})
+}
