@@ -299,6 +299,10 @@ export function Workbench({
     target?.filePath != null && nativeMediaKind(target.filePath) != null ? target.filePath : null
   const targetKeyRef = useRef(target?.key)
   targetKeyRef.current = target?.key
+  const firstRootRef = useRef(repository.snapshot?.root)
+  firstRootRef.current ??= repository.snapshot?.root
+  const searchKey =
+    repository.snapshot?.root === firstRootRef.current ? undefined : repository.snapshot?.root
   const scopeKnownEmpty =
     (target?.request?.scope === 'staged' && repository.snapshot?.staged.length === 0) ||
     (target?.request?.scope === 'unstaged' && repository.snapshot?.unstaged.length === 0)
@@ -1928,7 +1932,7 @@ export function Workbench({
                     }
                   >
                     <FindInFiles
-                      key={repository.snapshot?.root}
+                      key={searchKey}
                       active={sidebarMode === 'search'}
                       focusRequest={searchFocusRequest}
                       api={repository.api}

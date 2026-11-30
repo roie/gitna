@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { test, expect } from './fixtures.js'
 
@@ -80,6 +80,45 @@ test('Find in Files keeps its query, focuses on shortcut, and opens matching lin
   await search.getByRole('button', { name: 'Clear search' }).click()
   await expect(input).toHaveValue('')
   await expect(search.getByText('No results found.')).toHaveCount(0)
+})
+
+test('Find in Files keeps a query typed before the first read and clears it on folder switch', async ({
+  page,
+  app: gitna,
+}) => {
+  const destination = join(dirname(gitna.repo), 'other')
+  mkdirSync(destination)
+  let release!: () => void
+  const released = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/v1/snapshot', async (route) => {
+    await released
+    await route.continue().catch(() => undefined)
+  })
+  const search = page.getByRole('region', { name: 'Find in Files' })
+  const input = search.getByRole('textbox', { name: 'Search files', exact: true })
+  try {
+    await page.goto(gitna.url)
+    await expect(page.getByRole('button', { name: 'Open command palette' })).toBeVisible()
+    await page.keyboard.press('Control+Shift+f')
+    await input.fill('FIFTY')
+    const snapshot = page.waitForResponse('**/api/v1/snapshot')
+    release()
+    await snapshot
+    await expect(page).toHaveTitle(`${basename(gitna.repo)} - Gitna`)
+    await expect(search.getByText('1 result in 1 file', { exact: true })).toBeVisible()
+    await expect(input).toHaveValue('FIFTY')
+  } finally {
+    release()
+  }
+  await page.unroute('**/api/v1/snapshot')
+  const folder = page.getByRole('combobox', { name: 'Folder path' })
+  await folder.fill(destination)
+  await folder.press('Enter')
+  await expect(page).toHaveTitle(`${basename(destination)} - Gitna`)
+  await page.keyboard.press('Control+Shift+f')
+  await expect(input).toHaveValue('')
 })
 
 test('Find in Files centers the clicked match in the editor', async ({ page, app }) => {
