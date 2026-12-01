@@ -1245,10 +1245,42 @@ index 603e7a19f4953dde3126a2b030ea118f79b94e49..b0909da47b358c2e5158e886d70390d6
  			const key = `a${model.lineId(line)}`;
  			const position = last.positions.get(key);
 diff --git a/dist/managers/InteractionManager.js b/dist/managers/InteractionManager.js
-index d05e433a8d731890a5a531a3f7d3a418046442bb..a095a98c61c8a3113cc1d88cffc8db62047582e0 100644
+index d05e433a8d731890a5a531a3f7d3a418046442bb..e218a8b0db4821fda8b3a24b135059555e81c3ea 100644
 --- a/dist/managers/InteractionManager.js
 +++ b/dist/managers/InteractionManager.js
-@@ -382,11 +382,13 @@ var InteractionManager = class {
+@@ -11,6 +11,7 @@ var InteractionManager = class {
+ 	options;
+ 	hoveredLine;
+ 	hoveredToken;
++	hoverPoint;
+ 	pre;
+ 	gutterUtilityLine;
+ 	gutterUtilityContainer;
+@@ -57,6 +58,7 @@ var InteractionManager = class {
+ 		this.gutterUtilitySlot = void 0;
+ 		this.clearHoveredLine();
+ 		this.clearHoveredToken();
++		this.hoverPoint = void 0;
+ 		this.detachDocumentPointerListeners();
+ 		this.clearPointerSession();
+ 		dequeueRender(this.renderSelection);
+@@ -151,6 +153,7 @@ var InteractionManager = class {
+ 			if (!isGutterUtilityPath(event.composedPath())) this.endHover(event);
+ 			return;
+ 		}
++		this.hoverPoint = { clientX: event.clientX, clientY: event.clientY };
+ 		this.handlePointerEvent({
+ 			eventType: "move",
+ 			event
+@@ -166,6 +169,7 @@ var InteractionManager = class {
+ 		this.endHover(event);
+ 	};
+ 	endHover(event) {
++		this.hoverPoint = void 0;
+ 		if (this.hoveredLine == null && this.hoveredToken == null) return;
+ 		const { onTokenLeave, onLineLeave } = this.options;
+ 		if (this.hoveredToken != null) {
+@@ -382,11 +386,13 @@ var InteractionManager = class {
  	startGutterSelectionFromPointerDown(event) {
  		const { onGutterUtilityClick } = this.options;
  		if (onGutterUtilityClick == null) return;
@@ -1264,10 +1296,19 @@ index d05e433a8d731890a5a531a3f7d3a418046442bb..a095a98c61c8a3113cc1d88cffc8db62
  		const anchor = selectedEndpoints?.top ?? point;
  		if (point == null || anchor == null) return;
  		event.preventDefault();
-@@ -571,6 +573,10 @@ var InteractionManager = class {
+@@ -571,6 +577,19 @@ var InteractionManager = class {
  		if (isLinePointerTarget(target) && target.numberColumn) this.showUtilityOnLine(this.toEventBaseProps(target));
  	}
  	placeUtility() {
++		const { pre, hoveredLine, hoverPoint } = this;
++		if (pre != null && hoveredLine != null && (!pre.contains(hoveredLine.numberElement) || !pre.contains(hoveredLine.lineElement))) {
++			this.clearHoveredLine();
++			const element = hoverPoint != null ? this.hitTest(hoverPoint) : void 0;
++			if (element != null && pre.contains(element)) {
++				const target = this.resolvePointerTarget(getElementPath(element));
++				if (isHoverableLinePointerTarget(target)) this.setHoveredLine(this.toEventBaseProps(target));
++			}
++		}
 +		if (this.hoveredLine != null && this.pointerSession.mode === "idle") {
 +			this.showUtilityOnLine(this.hoveredLine);
 +			return;

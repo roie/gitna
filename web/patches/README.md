@@ -29,8 +29,8 @@ pnpm patch-commit <dir>
   visible window, and does no whole-document work per keystroke.
 - **Plain-text edit refresh.** Rewrites only changed rows, without
   full-document tokenization.
-- **Gutter +.** Follows the hovered line and starts a comment draft on the
-  pressed line.
+- **Gutter +.** Follows the hovered line, including after a render replaces it,
+  and starts a comment draft on the pressed line.
 - **Teardown order.** Keeps child instances registered until their editors and
   renderers finish cleanup, so switching folders does not notify an
   unregistered parent.

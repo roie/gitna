@@ -565,6 +565,44 @@ test('selections across diff sides and unsaved code are refused with a visible r
   expect((conversation as { location?: { status: string } }).location?.status).toBe('current')
 })
 
+test('the comment gutter works without moving the pointer after a theme loads', async ({
+  page,
+  app,
+}) => {
+  const theme = '**/pierre-dark-soft-*.js'
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(theme, async (route) => {
+    await held
+    await route.continue()
+  })
+  try {
+    await page.goto(app.url, { waitUntil: 'domcontentloaded' })
+    await openFile(page, 'two-hunk.txt')
+    const line = page.locator('[data-file] [data-column-number="5"]')
+    const button = line.locator('[data-utility-button]')
+    await line.hover()
+    await expect(button).toBeVisible()
+    const oldLine = await line.elementHandle()
+    const themed = page.waitForResponse(theme)
+    release()
+    await themed
+    await expect.poll(() => oldLine.evaluate((line) => line.isConnected)).toBe(false)
+    await expect(button).toBeVisible()
+    await button.click()
+    const draft = page.getByRole('textbox', { name: 'Add a comment…' })
+    await draft.fill('Comment after theme load')
+    await draft.press('Control+Enter')
+    await expect(draft).toHaveCount(0)
+    const [conversation] = await stored(page, app)
+    expect(conversation.anchor).toMatchObject({ path: 'two-hunk.txt', startLine: 5, endLine: 5 })
+  } finally {
+    release()
+  }
+})
+
 test('conversations follow edited, moved and deleted code, and hide code Git never had', async ({
   page,
   app,
