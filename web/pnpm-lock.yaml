@@ -17,7 +17,7 @@ overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.3.8001
 
 patchedDependencies:
-  '@pierre/diffs@1.7.2': ac1b84d1659df42e446b21a0df8365991daa6e7f83d5b7b3b7339a1e618fd7bf
+  '@pierre/diffs@1.7.2': 253c4491118960e1168cea070628c03f48f6049de1587add4ddd7a4043cd8f9a
   '@pierre/trees@1.0.0': 60969ee46c3c20a3616cb68bc455851e39300db4ca5be7273de84f5ad708b204
   '@radix-ui/react-dismissable-layer@1.2.1': e8244aa5dab22034fa3d9781fe4f9df92778f87fa08c658a9b89cb3c5f201205
 
@@ -27,7 +27,7 @@ importers:
     dependencies:
       '@pierre/diffs':
         specifier: 1.7.2
-        version: 1.7.2(patch_hash=ac1b84d1659df42e446b21a0df8365991daa6e7f83d5b7b3b7339a1e618fd7bf)(@shikijs/themes@4.4.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 1.7.2(patch_hash=253c4491118960e1168cea070628c03f48f6049de1587add4ddd7a4043cd8f9a)(@shikijs/themes@4.4.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@pierre/highlights':
         specifier: 0.6.0
         version: 0.6.0
@@ -2232,7 +2232,7 @@ snapshots:
 
   '@oxlint/plugins@1.94.0': {}
 
-  '@pierre/diffs@1.7.2(patch_hash=ac1b84d1659df42e446b21a0df8365991daa6e7f83d5b7b3b7339a1e618fd7bf)(@shikijs/themes@4.4.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@pierre/diffs@1.7.2(patch_hash=253c4491118960e1168cea070628c03f48f6049de1587add4ddd7a4043cd8f9a)(@shikijs/themes@4.4.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@pierre/highlights': 0.6.0
       '@pierre/patches': 0.0.1

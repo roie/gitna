@@ -194,6 +194,77 @@ async function selectLongLineOffset(page: Page, character: number) {
   )
 }
 
+test('wrapped long-line search keeps the current match in view when the line reflows', async ({
+  page,
+  app,
+}) => {
+  const contents = `${'0123456789'.repeat(2500)}unique-match${'0123456789'.repeat(2500)}`
+  writeFileSync(join(app.repo, 'reflow.txt'), contents)
+  const font = '**/BerkeleyMonoVariable-*.woff2'
+  const theme = '**/pierre-dark-soft-*.js'
+  let releaseFont!: () => void
+  let releaseTheme!: () => void
+  const fontHeld = new Promise<void>((resolve) => {
+    releaseFont = resolve
+  })
+  const themeHeld = new Promise<void>((resolve) => {
+    releaseTheme = resolve
+  })
+  await page.route(font, async (route) => {
+    await fontHeld
+    await route.continue()
+  })
+  await page.route(theme, async (route) => {
+    await themeHeld
+    await route.continue()
+  })
+  try {
+    await page.goto(app.url, { waitUntil: 'domcontentloaded' })
+    await page.evaluate(() => {
+      for (const sheet of document.styleSheets) {
+        for (const rule of sheet.cssRules) {
+          if (
+            rule instanceof CSSFontFaceRule &&
+            rule.style.getPropertyValue('src').includes('BerkeleyMonoVariable')
+          ) {
+            rule.style.setProperty('size-adjust', '125%')
+          }
+        }
+      }
+    })
+    await openFile(page, 'reflow.txt')
+    await page.getByRole('button', { name: 'Display settings', exact: true }).click()
+    const wrap = page.getByRole('switch', { name: 'Word wrap', exact: true })
+    if (!(await wrap.isChecked())) await wrap.click()
+    await page.keyboard.press('Escape')
+    const editor = page.getByRole('textbox', { name: 'reflow.txt', exact: true })
+    await editor.focus()
+    await page.keyboard.press('Control+f')
+    await page.getByRole('textbox', { name: 'Search', exact: true }).fill('unique-match')
+    await expect(page.locator('[data-matches]')).toHaveText('1/1')
+    const highlight = editor.locator('[data-long-match="current"]').first()
+    await expect(highlight).toBeInViewport()
+    const row = editor.locator('[data-long-line]')
+    const height = () => row.evaluate((element) => element.getBoundingClientRect().height)
+    const initialHeight = await height()
+    releaseFont()
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    const themed = page.waitForResponse(theme)
+    releaseTheme()
+    await themed
+    await expect.poll(height).toBeGreaterThan(initialHeight)
+    await expect(highlight).toBeInViewport()
+
+    await page.locator('.code-view.cv-scrollbar').evaluate((element) => {
+      element.scrollTop = 0
+    })
+    await expect(highlight).toHaveCount(0)
+  } finally {
+    releaseFont()
+    releaseTheme()
+  }
+})
+
 for (const wrapped of [false, true]) {
   test(`long ASCII line edits, search, selection and scroll: wrap ${wrapped}`, async ({
     page,

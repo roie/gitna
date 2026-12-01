@@ -462,7 +462,7 @@ index 545a3446a17190214924f5fc445c51bb1a24db52..628995a5ab9e0065076331ff28ed1063
  		element,
  		reset
 diff --git a/dist/editor/editor.js b/dist/editor/editor.js
-index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8a30b3091 100644
+index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..ac534f240a0648c2f17c6b686470521ed5aa006f 100644
 --- a/dist/editor/editor.js
 +++ b/dist/editor/editor.js
 @@ -30,6 +30,7 @@ import { findBracketMatchRanges } from "./matchBrackets.js";
@@ -481,10 +481,13 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  	#wrapLineOffsetsCache = /* @__PURE__ */ new Map();
  	#lastAccessedCharX;
  	#globalStyleElement;
-@@ -729,6 +731,84 @@ var Editor = class {
+@@ -729,6 +731,87 @@ var Editor = class {
  	__assertOutsideChangeCallback(caller) {
  		if (this.#inChangeCallback) throw new Error(`${caller}: not allowed inside onChange or onEditChange; the editor owns the document, so observe the change and call back after the callback returns`);
  	}
++	__getLongLineWrapColumns(line) {
++		return this.#longLines.get(line)?.wrapColumns;
++	}
 +	__revealLongLineMatch(line, character, endCharacter = character) {
 +		if (!this.#longLines.has(line)) return false;
 +		this.#scrollCaretIntoView(line, endCharacter, "center");
@@ -566,7 +569,7 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  	/** @internal */
  	__syncRenderView(props) {
  		const { highlighter, fileContainer, columns, renderRange, domCurrent } = props;
-@@ -927,6 +1007,7 @@ var Editor = class {
+@@ -927,6 +1010,7 @@ var Editor = class {
  		});
  	}
  	#resetCache() {
@@ -574,7 +577,7 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  		this.#lineYCache.clear();
  		this.#lastAccessedCharX = void 0;
  	}
-@@ -1055,6 +1136,7 @@ var Editor = class {
+@@ -1055,6 +1139,7 @@ var Editor = class {
  			addEventListener(document, "selectionchange", () => {
  				const shadowRoot = this.#fileContainer?.shadowRoot;
  				if (shadowRoot == null || !this.#canReadNativeSelection()) return;
@@ -582,7 +585,7 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  				if (this.#selections !== void 0 && this.#selections.length > 1 && !this.#isContentMouseDown) return;
  				const composedRange = getComposedSelectionRange(shadowRoot);
  				if (composedRange === void 0 || !this.#rangeBelongsToEditor(composedRange)) return;
-@@ -1113,6 +1195,10 @@ var Editor = class {
+@@ -1113,6 +1198,10 @@ var Editor = class {
  	#preserveEditorSelectionsForGutterGesture() {
  		this.#suppressNativeSelectionSync = this.#selections !== void 0;
  	}
@@ -593,7 +596,7 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  	#canReadNativeSelection() {
  		return !this.#isComposing && this.#focusRequest == null && !this.#isPointerOverAnnotation && !this.#suppressNativeSelectionSync && this.#contentHasFocus;
  	}
-@@ -1125,6 +1211,15 @@ var Editor = class {
+@@ -1125,6 +1214,15 @@ var Editor = class {
  		};
  		this.#editorEventDisposes?.forEach((dispose) => dispose());
  		this.#editorEventDisposes = [
@@ -609,7 +612,7 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  			addEventListener(contentEl, "focus", () => {
  				this.#contentHasFocus = true;
  				onFocus?.();
-@@ -1158,6 +1253,31 @@ var Editor = class {
+@@ -1158,6 +1256,31 @@ var Editor = class {
  					selectEventDisposes.push(...annotationDisposes);
  				}
  				this.#isContentMouseDown = true;
@@ -641,7 +644,7 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  				const isAltColumnDrag = e.button === 0 && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
  				this.#selectionStart = void 0;
  				if (isAltColumnDrag) {
-@@ -1192,7 +1312,7 @@ var Editor = class {
+@@ -1192,7 +1315,7 @@ var Editor = class {
  					}
  					this.#shiftKeyPressed = true;
  				}
@@ -650,7 +653,7 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  			addEventListener(contentEl, "keydown", (e) => {
  				if (!targetIsContentElement(e)) return;
  				this.#canMountSelectionAction = true;
-@@ -1851,6 +1971,7 @@ var Editor = class {
+@@ -1851,6 +1974,7 @@ var Editor = class {
  		if (!gutterWidthChanged && !contentWidthChanged) return;
  		this.#lastAccessedCharX = void 0;
  		this.#metrics.clearTextWidthCache();
@@ -658,7 +661,15 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  		if (contentWidthChanged) {
  			this.#wrapLineOffsetsCache.clear();
  			if (this.#isWrap || lineAnnotations > 0) this.#lineYCache.clear();
-@@ -2071,6 +2192,7 @@ var Editor = class {
+@@ -1874,6 +1998,7 @@ var Editor = class {
+ 			this.#contentWidthCache = void 0;
+ 			this.#resetCache();
+ 			this.#wrapLineOffsetsCache.clear();
++			this.#queueLongLineRefresh();
+ 			if (this.#selections !== void 0 || this.#matches !== void 0 || this.#markerRenderer !== void 0) this.#updateSelections(this.#selections ?? []);
+ 			this.#renderCarets();
+ 			this.#markerRenderer?.removePopover();
+@@ -2071,6 +2196,7 @@ var Editor = class {
  		const winSelection = window.getSelection();
  		if (winSelection === null) return false;
  		let { start, end, direction } = selection;
@@ -666,7 +677,7 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  		if (comparePosition(start, end) > 0) [start, end] = [end, start];
  		const startLineElement = this.#getLineElement(start.line);
  		const endLineElement = this.#getLineElement(end.line);
-@@ -2785,6 +2907,7 @@ var Editor = class {
+@@ -2785,6 +2911,7 @@ var Editor = class {
  		prediction.rendered = true;
  	}
  	#updateSelections(selections) {
@@ -674,7 +685,7 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  		this.__postponeBgTokenizeToNextFrame();
  		const previousSelections = this.#selections;
  		let selectionsChanged = previousSelections?.length !== selections.length;
-@@ -2919,7 +3042,7 @@ var Editor = class {
+@@ -2919,7 +3046,7 @@ var Editor = class {
  			if (this.#isWrap) {
  				const contentWidth = this.#getContentWidth();
  				const lineText = this.#editSession?.document.getLineText(line);
@@ -683,7 +694,7 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  					this.#renderWrappedSelection(renderCtx, line, lineText, startChar, endChar, isLastLine, type, extraDataset, connectedCaret);
  					continue;
  				}
-@@ -2939,10 +3062,39 @@ var Editor = class {
+@@ -2939,10 +3066,39 @@ var Editor = class {
  		}
  	}
  	#renderWrappedSelection(renderCtx, line, lineText, startChar, endChar, isLastLine, type, extraDataset, connectedCaret) {
@@ -724,7 +735,7 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  			const segmentStart = wrapOffsets[wrapLine];
  			const segmentEnd = wrapOffsets[wrapLine + 1];
  			const wrapStartChar = Math.max(startChar, segmentStart);
-@@ -2959,6 +3111,65 @@ var Editor = class {
+@@ -2959,6 +3115,65 @@ var Editor = class {
  			});
  		}
  	}
@@ -790,7 +801,7 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  	#segmentTextWidth(lineText, segmentStart, character) {
  		if (character <= segmentStart) return 0;
  		const segmentText = lineText.slice(segmentStart, character);
-@@ -3314,7 +3525,7 @@ var Editor = class {
+@@ -3314,7 +3529,7 @@ var Editor = class {
  			this.#revealLineIfCollapsed(position.line);
  			this.#scrollingToLine = void 0;
  			this.#scrollingToLineFixed = false;
@@ -799,7 +810,7 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  				centerSearchNavigation = true;
  				this.#scrollToLine(position.line, position.character, true);
  			}
-@@ -3665,7 +3876,11 @@ var Editor = class {
+@@ -3665,7 +3880,11 @@ var Editor = class {
  		if (cachedY !== void 0) return cachedY;
  		const lineElement = this.#getLineElement(line);
  		if (lineElement === void 0) return -1;
@@ -812,7 +823,7 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  		y += this.#activeContentOffset?.top ?? 0;
  		this.#lineYCache.set(line, y);
  		return y;
-@@ -3675,7 +3890,19 @@ var Editor = class {
+@@ -3675,7 +3894,19 @@ var Editor = class {
  		const lineText = this.#editSession?.document?.getLineText(line);
  		const offsetLeft = this.#getGutterWidth() + this.#metrics.ch;
  		if (lineText === void 0 || lineText.length === 0 || char <= 0) return [offsetLeft + (this.#activeContentOffset?.left ?? 0), 0];
@@ -832,7 +843,7 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  		const textBeforeCharacter = lineText.slice(0, boundedCharacter);
  		const asciiColumns = getExpandedAsciiTextColumns(textBeforeCharacter, this.#metrics.tabSize);
  		let left = 0;
-@@ -3684,7 +3911,7 @@ var Editor = class {
+@@ -3684,7 +3915,7 @@ var Editor = class {
  		else left = offsetLeft + this.#metrics.measureTextWidth(textBeforeCharacter);
  		if (this.#isWrap) {
  			const contentWidth = this.#getContentWidth();
@@ -841,7 +852,7 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  				const wrapOffsets = this.#wrapLineText(line);
  				if (wrapOffsets == null) return [left + (this.#activeContentOffset?.left ?? 0), 0];
  				for (let w = 0; w + 1 < wrapOffsets.length; w++) {
-@@ -3714,7 +3941,114 @@ var Editor = class {
+@@ -3714,7 +3945,114 @@ var Editor = class {
  		];
  		return [left, wrapLine];
  	}
@@ -956,7 +967,7 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  		const cachedOffsets = this.#wrapLineOffsetsCache.get(line);
  		if (cachedOffsets !== void 0) return cachedOffsets;
  		if (this.#wrapLineOffsetsCache.size >= MAX_WRAP_OFFSETS_CACHE_LINES) this.#wrapLineOffsetsCache.clear();
-@@ -3726,6 +4060,16 @@ var Editor = class {
+@@ -3726,6 +4064,16 @@ var Editor = class {
  		}
  		const contentElement = this.#contentElement;
  		if (contentElement == null || !contentElement.isConnected) return;
@@ -973,7 +984,7 @@ index b88c2999b404e1b6c06708efd5c0c2e193a2bbb1..fcf5e5159fe1eee1abee9288ef4c48e8
  		const div = h("div", {
  			style: {
  				position: "absolute",
-@@ -3749,6 +4093,13 @@ var Editor = class {
+@@ -3749,6 +4097,13 @@ var Editor = class {
  		try {
  			const divRect = div.getBoundingClientRect();
  			if (divRect.width === 0) return;
@@ -1775,14 +1786,34 @@ index a996ebadabb75b77090034bda68851ace965cf0f..89441201dcf5da31186c8c1d0508ccbb
  		};
  		if (rowSource != null && model.live && rowSource.model === model) {
 diff --git a/dist/search/CodeViewSearchManager.js b/dist/search/CodeViewSearchManager.js
-index 505180dc4694290e21be08e0727feea73b4ad65b..be322228b01d6e248e3a26ab61896c8cdb54d8a7 100644
+index 505180dc4694290e21be08e0727feea73b4ad65b..18462504e00c45997f178bfc15b6065977356590 100644
 --- a/dist/search/CodeViewSearchManager.js
 +++ b/dist/search/CodeViewSearchManager.js
-@@ -373,6 +373,11 @@ var CodeViewSearchManager = class {
+@@ -33,6 +33,7 @@ var CodeViewSearchManager = class {
+ 	themeDirty = true;
+ 	matchesDirty = false;
+ 	highlighter;
++	wrappedMatch;
+ 	constructor(view) {
+ 		this.view = view;
+ 	}
+@@ -292,6 +293,8 @@ var CodeViewSearchManager = class {
+ 		dequeueRender(this.flushMatches);
+ 		dequeueRender(this.paintHighlights);
+ 		dequeueRender(this.revealCurrentMatch);
++		dequeueRender(this.revealReflowedMatch);
++		this.wrappedMatch = void 0;
+ 		this.highlighter?.clear();
+ 		this.forgetViewport();
+ 		this.state.scope = void 0;
+@@ -371,8 +374,14 @@ var CodeViewSearchManager = class {
+ 	scrollToMatch(match) {
+ 		this.state.pendingHorizontalReveal = true;
  		this.state.current = match;
++		this.wrappedMatch = void 0;
  		this.view.render();
  		const item = this.view.idToItem.get(match.itemId);
-+		if (this.view.getEditor(match.itemId)?.__revealLongLineMatch(match.lineIndex, match.startCharacter, match.endCharacter)) {
++		if (this.revealLongLineMatch(match)) {
 +			this.view.clearPendingScroll();
 +			this.queueHighlightPaint();
 +			return;
@@ -1790,6 +1821,43 @@ index 505180dc4694290e21be08e0727feea73b4ad65b..be322228b01d6e248e3a26ab61896c8c
  		if (item != null && this.isMatchHidden(item, match)) this.revealMatch(item, match);
  		else {
  			this.paintRanges();
+@@ -396,6 +405,28 @@ var CodeViewSearchManager = class {
+ 		};
+ 		this.view.requestScroll(target, () => this.recordMatchViewport());
+ 	}
++	revealLongLineMatch(match) {
++		const editor = this.view.getEditor(match.itemId);
++		if (!editor?.__revealLongLineMatch(match.lineIndex, match.startCharacter, match.endCharacter)) return false;
++		const columns = editor.__getLongLineWrapColumns(match.lineIndex);
++		const scrollTop = this.view.getContainerElement()?.scrollTop;
++		this.wrappedMatch = columns != null && scrollTop != null ? { match, columns, scrollTop } : void 0;
++		return true;
++	}
++	getReflowedMatch() {
++		const anchor = this.wrappedMatch;
++		const { current } = this.state;
++		if (anchor == null || current == null || !areCodeViewSearchMatchesEqual(current, anchor.match) || this.view.getContainerElement()?.scrollTop !== anchor.scrollTop) {
++			this.wrappedMatch = void 0;
++			return;
++		}
++		const columns = this.view.getEditor(current.itemId)?.__getLongLineWrapColumns(current.lineIndex);
++		if (columns != null && columns !== anchor.columns) return current;
++	}
++	revealReflowedMatch = () => {
++		const match = this.getReflowedMatch();
++		if (match != null && this.revealLongLineMatch(match)) this.queueHighlightPaint();
++	};
+ 	keepView() {
+ 		const { state, view } = this;
+ 		const { pendingScrollTarget } = view;
+@@ -571,6 +602,7 @@ var CodeViewSearchManager = class {
+ 	paintHighlights = () => {
+ 		dequeueRender(this.paintHighlights);
+ 		this.paintRanges();
++		if (this.getReflowedMatch() != null) queueRender(this.revealReflowedMatch);
+ 		if (this.state.pendingHorizontalReveal) {
+ 			const range = this.highlighter?.currentMatchRange;
+ 			this.state.pendingHorizontalReveal = range == null || !revealMatchHorizontally(range);
 diff --git a/dist/search/SearchHighlighter.js b/dist/search/SearchHighlighter.js
 index 9a84107b4d90ea736798780ffe720095c66f4abf..1ff51d63c519301f39daac6281d71aacfe6dbb51 100644
 --- a/dist/search/SearchHighlighter.js
