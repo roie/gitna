@@ -1782,9 +1782,10 @@ test('command palette searches complete paths and runs workbench commands', asyn
     searchRequests.set(query, (searchRequests.get(query) ?? 0) + 1)
   })
 
-  const countResponse = page.waitForResponse((response) => {
+  const countResponse = page.waitForResponse(async (response) => {
     const url = new URL(response.url())
-    return url.pathname.endsWith('/api/v1/files/count') && response.status() === 200
+    if (!url.pathname.endsWith('/api/v1/files/count') || response.status() !== 200) return false
+    return (await response.finished()) == null
   })
   await page.goto(app.url)
   const exactRepositoryTotal = ((await (await countResponse).json()) as { total: number }).total
