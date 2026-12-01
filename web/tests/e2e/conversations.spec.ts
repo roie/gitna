@@ -1595,9 +1595,28 @@ test('a running agent shows its own reply bubble with the text so far', async ({
   await expect(status.locator('code')).toBeHidden()
   await status.locator('summary').click()
   await expect(status.locator('code')).toHaveText('git status --short')
-  await thread.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await expect(thread.locator('strong', { hasText: /^it$/ })).toHaveCount(0)
   const streamer = agentRow(thread, 'Streamer')
-  await expect(streamer.getByRole('status')).toContainText('Cancelled')
-  await expect(streamer.getByRole('button', { name: 'Retry', exact: true })).toBeVisible()
+  const retry = streamer.getByRole('button', { name: 'Retry', exact: true })
+  const marker = (name: string) => join(app.repo, '.git', name)
+  const allowAck = marker('allow-cancel-ack')
+  const allowExit = marker('allow-agent-exit')
+  try {
+    await streamer.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect.poll(() => existsSync(marker('cancel-received'))).toBe(true)
+    await expect(status).toHaveText('Cancelling…')
+    await expect(thread.locator('strong', { hasText: /^it$/ })).toHaveCount(0)
+    await expect(retry).toHaveCount(0)
+
+    writeFileSync(allowAck, '')
+    await expect.poll(() => existsSync(marker('agent-stdin-closed'))).toBe(true)
+    await expect(status).toHaveText('Cancelling…')
+    await expect(retry).toHaveCount(0)
+
+    writeFileSync(allowExit, '')
+    await expect(status).toContainText('Cancelled')
+    await expect(retry).toBeVisible()
+  } finally {
+    writeFileSync(allowAck, '')
+    writeFileSync(allowExit, '')
+  }
 })

@@ -165,6 +165,7 @@ export interface Live {
   conversationId: string
   participantId: string
   activity: string
+  cancelling?: boolean
   detail?: string
   text?: string
   permission?: { id: string; title: string; options: { id: string; name: string; kind: string }[] }

@@ -188,14 +188,16 @@ export function Thread({
                         {option.name}
                       </Button>
                     ))}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void model.cancelRun(run.id)}
-                    >
-                      Cancel
-                    </Button>
+                    {live?.cancelling !== true && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void model.cancelRun(run.id)}
+                      >
+                        Cancel
+                      </Button>
+                    )}
                   </div>
                 </div>
               ),

@@ -26,6 +26,7 @@ type Live struct {
 	ConversationID string             `json:"conversationId"`
 	ParticipantID  string             `json:"participantId"`
 	Activity       string             `json:"activity"`
+	Cancelling     bool               `json:"cancelling,omitzero"`
 	Detail         string             `json:"detail,omitempty"`
 	Text           string             `json:"text,omitempty"`
 	Permission     *PermissionRequest `json:"permission,omitempty"`
@@ -57,6 +58,7 @@ type repoWorker struct {
 type activeRun struct {
 	live    Live
 	job     job
+	ctx     context.Context
 	cancel  context.CancelCauseFunc
 	answer  chan string
 	timer   runTimer
@@ -70,7 +72,6 @@ type job struct {
 type runResult struct {
 	reply string
 	err   error
-	cause error
 }
 
 func NewManager(settings *SettingsFile, enabled func() bool) *Manager {
@@ -157,10 +158,17 @@ func (m *Manager) Cancel(root string, runID uint64) error {
 	if w == nil || !w.owned {
 		return ErrNotRunner
 	}
-	if w.active == nil || w.active.live.RunID != runID {
+	a := w.active
+	if a == nil || a.live.RunID != runID {
 		return conversations.ErrNotFound
 	}
-	w.active.cancel(context.Canceled)
+	if !a.live.Cancelling {
+		a.live.Cancelling = true
+		a.live.Activity = "Cancelling"
+		a.live.Text, a.live.Detail, a.live.Permission = "", "", nil
+		a.cancel(context.Canceled)
+		notify(w)
+	}
 	return nil
 }
 func (m *Manager) Answer(root string, runID uint64, requestID, optionID string) error {
@@ -462,7 +470,7 @@ func (m *Manager) begin(w *repoWorker, s *conversations.Store, j job) (<-chan ru
 		return nil, err
 	}
 	ctx, cancel := context.WithCancelCause(m.ctx)
-	a := &activeRun{job: j, live: Live{RunID: run.ID, ConversationID: j.pending.Conversation.ID, ParticipantID: j.agent.ID, Activity: "Writing a reply"}, cancel: cancel, answer: make(chan string, 1), release: release}
+	a := &activeRun{job: j, live: Live{RunID: run.ID, ConversationID: j.pending.Conversation.ID, ParticipantID: j.agent.ID, Activity: "Writing a reply"}, ctx: ctx, cancel: cancel, answer: make(chan string, 1), release: release}
 	w.active = a
 	m.arm(w, a, 30*time.Minute, "No activity for 30 minutes")
 	notify(w)
@@ -484,7 +492,7 @@ func (m *Manager) begin(w *repoWorker, s *conversations.Store, j job) (<-chan ru
 			Activity: func(label, detail string) {
 				m.mu.Lock()
 				defer m.mu.Unlock()
-				if w.active != a {
+				if w.active != a || ctx.Err() != nil {
 					return
 				}
 				if label == "" {
@@ -499,14 +507,14 @@ func (m *Manager) begin(w *repoWorker, s *conversations.Store, j job) (<-chan ru
 			Text: func(text string) {
 				m.mu.Lock()
 				defer m.mu.Unlock()
-				if w.active == a {
+				if w.active == a && ctx.Err() == nil {
 					a.live.Text = truncateBody(text)
 					notify(w)
 				}
 			},
 			Permission: func(requestCtx context.Context, p PermissionRequest) (string, bool) {
 				m.mu.Lock()
-				if w.active != a {
+				if w.active != a || ctx.Err() != nil {
 					m.mu.Unlock()
 					return "", false
 				}
@@ -523,7 +531,7 @@ func (m *Manager) begin(w *repoWorker, s *conversations.Store, j job) (<-chan ru
 				case <-requestCtx.Done():
 				}
 				m.mu.Lock()
-				if w.active == a {
+				if w.active == a && ctx.Err() == nil {
 					a.live.Permission = nil
 					m.arm(w, a, 30*time.Minute, "No activity for 30 minutes")
 					notify(w)
@@ -532,7 +540,7 @@ func (m *Manager) begin(w *repoWorker, s *conversations.Store, j job) (<-chan ru
 				return id, ok
 			},
 		})
-		done <- runResult{reply, err, context.Cause(ctx)}
+		done <- runResult{reply, err}
 	}()
 	return done, nil
 }
@@ -553,19 +561,18 @@ func (m *Manager) arm(w *repoWorker, a *activeRun, delay time.Duration, detail s
 func (m *Manager) finish(w *repoWorker, s *conversations.Store, r runResult) error {
 	m.mu.Lock()
 	a := w.active
+	defer a.release()
+	defer m.mu.Unlock()
+	defer a.cancel(context.Canceled)
 	if a.timer != nil {
 		a.timer.Stop()
 	}
-	a.tick++
-	m.mu.Unlock()
-	defer a.release()
-	defer a.cancel(context.Canceled)
 	c := a.job.pending.Conversation.ID
 	var err error
 	if m.ctx.Err() != nil {
 		err = s.EndRun(a.job.agent, c, a.live.RunID, "interrupted", "Gitna closed")
-	} else if r.cause != nil {
-		err = s.EndRun(a.job.agent, c, a.live.RunID, "cancelled", r.cause.Error())
+	} else if cause := context.Cause(a.ctx); cause != nil {
+		err = s.EndRun(a.job.agent, c, a.live.RunID, "cancelled", cause.Error())
 	} else if r.err != nil {
 		state := "failed"
 		if errors.Is(r.err, context.Canceled) {
@@ -578,10 +585,8 @@ func (m *Manager) finish(w *repoWorker, s *conversations.Store, r runResult) err
 	if err == nil {
 		err = s.Ack(a.job.agent.ID, []uint64{a.job.pending.Message.Seq})
 	}
-	m.mu.Lock()
 	w.active = nil
 	notify(w)
-	m.mu.Unlock()
 	return err
 }
 

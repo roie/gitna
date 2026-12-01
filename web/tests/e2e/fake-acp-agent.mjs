@@ -30,6 +30,14 @@ function finish(reason = 'end_turn') {
   promptID = undefined
 }
 
+function waitForMarker(name, done) {
+  const timer = setInterval(() => {
+    if (!existsSync(join(root, '.git', name))) return
+    clearInterval(timer)
+    done()
+  }, 25)
+}
+
 createInterface({ input: process.stdin })
   .on('line', (line) => {
     const message = JSON.parse(line)
@@ -134,7 +142,12 @@ createInterface({ input: process.stdin })
         }, 500)
         break
       case 'session/cancel':
-        if (promptID != null) finish('cancelled')
+        if (promptID == null) break
+        if (mode === 'stream') {
+          appendFileSync(join(root, '.git', 'cancel-received'), '')
+          text('Still writing after cancellation')
+          waitForMarker('allow-cancel-ack', () => finish('cancelled'))
+        } else finish('cancelled')
         break
       default:
         if (message.id === permissionID) {
@@ -143,4 +156,9 @@ createInterface({ input: process.stdin })
         }
     }
   })
-  .on('close', () => process.exit(0))
+  .on('close', () => {
+    if (mode === 'stream' && root !== '' && existsSync(join(root, '.git', 'cancel-received'))) {
+      appendFileSync(join(root, '.git', 'agent-stdin-closed'), '')
+      waitForMarker('allow-agent-exit', () => process.exit(0))
+    } else process.exit(0)
+  })
